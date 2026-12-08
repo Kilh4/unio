@@ -61,7 +61,10 @@ final class AppContainer {
         let database = try UnioDatabase.onDisk(at: groupURL.appendingPathComponent("Unio/unio.sqlite"))
 
         // Dedicated cookie jar fed from the Keychain vault.
-        let cookieStorage = HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier: Self.appGroup)
+        // With free (personal team) signing there is no App Group: fall back to the app's own cookie jar.
+        let hasAppGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup) != nil
+        let cookieStorage = hasAppGroup ? HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier: Self.appGroup)
+                                        : HTTPCookieStorage.shared
         for cookie in (try? vault.load()) ?? [] { cookieStorage.setCookie(cookie) }
 
         let configuration = URLSessionConfiguration.default

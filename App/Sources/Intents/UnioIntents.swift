@@ -75,7 +75,8 @@ struct NextExamIntent: AppIntent {
             .compactMap { exam in c.calendar.date(from: exam.date).map { (exam, $0) } }
             .filter { $0.1 >= today }
             .sorted { $0.1 < $1.1 }
-        guard let (exam, date) = upcoming.first else { return .result(dialog: "ما فيه اختبارات جاية محفوظة.") }
+        guard let first = upcoming.first else { return .result(dialog: "ما فيه اختبارات جاية محفوظة.") }
+        let (exam, date) = first
         let days = c.calendar.dateComponents([.day], from: today, to: date).day ?? 0
         let when = days == 0 ? "اليوم" : days == 1 ? "بكرة" : "بعد \(days) يوم"
         return .result(dialog: "اختبار \(exam.courseCode.rawValue) \(when) الساعة \(IntentData.time(exam.start))\(exam.room.map { " في \($0)" } ?? "").")
