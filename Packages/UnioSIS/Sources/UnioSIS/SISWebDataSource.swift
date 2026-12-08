@@ -44,6 +44,10 @@ public struct SISWebDataSource: SISDataSource {
         return Partial(value: student, warnings: parsed.warnings)
     }
 
+    private func dmy(_ c: DateComponents) -> String {
+        String(format: "%02d-%02d-%04d", c.day ?? 1, c.month ?? 1, c.year ?? 2000)
+    }
+
     private func get(_ path: String, query: [(String, String)] = []) async throws -> String {
         var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { components.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) } }
@@ -64,6 +68,22 @@ public struct SISWebDataSource: SISDataSource {
         } catch {
             throw UnioError.parsing(details: "\(type(of: error))")
         }
+    }
+}
+
+extension SISWebDataSource: SISFinanceDataSource {
+    /// Two GETs: the statement (same request as the page's Print button) and the current semester fee.
+    public func fetchFinance(from: DateComponents, to: DateComponents) async throws -> Partial<FinanceSummary> {
+        let finance = SISFinanceSelectors.v1
+        let parser = FinanceParser(sis: selectors)
+        let statementHTML = try await get(finance.statementPrintPath, query: [("from_date", dmy(from)), ("to_date", dmy(to))])
+        let statement = try map { try parser.parseStatement(html: statementHTML) }
+        let feeHTML = try? await get(finance.feePath)
+        let fee = feeHTML.flatMap { try? parser.parseFee(html: $0) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh") ?? .current
+        let mapped = FinanceMapper.summary(statement: statement.value, fee: fee?.value, calendar: calendar)
+        return Partial(value: mapped.value, warnings: statement.warnings + (fee?.warnings ?? []) + mapped.warnings)
     }
 }
 

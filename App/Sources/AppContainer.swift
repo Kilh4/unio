@@ -34,6 +34,7 @@ final class AppContainer {
     lazy var studentRepository: any StudentRepository = LocalStudentRepository(database: database)
     lazy var examRepository: any ExamRepository = LocalExamRepository(database: database, now: { [clock = self.clock] in clock.now })
     lazy var attendanceRepository: any AttendanceRepository = LocalAttendanceRepository(database: database)
+    lazy var financeRepository: any FinanceRepository = LocalFinanceRepository(database: database, now: { [clock = self.clock] in clock.now })
     lazy var announcementRepository: any AnnouncementRepository = LocalAnnouncementRepository(database: database)
     lazy var assignmentRepository: any AssignmentRepository = LocalAssignmentRepository(database: database)
 
@@ -105,7 +106,7 @@ final class AppContainer {
         self.database = database
         self.cookieStorage = cookieStorage
         self.sis = sis
-        self.sync = SyncEngine(remote: sis, database: database, now: { clock.now })
+        self.sync = SyncEngine(remote: sis, finance: sis, database: database, now: { clock.now })
         self.googleAuth = googleAuth
         self.feedSync = FeedSyncEngine(sources: sources, database: database,
                                        engine: AnnouncementEngine(summarizer: summarizer), now: { clock.now })

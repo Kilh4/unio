@@ -6,6 +6,7 @@ import UnioDesignSystem
 import UnioDomain
 import FeatureCourses
 import FeatureExams
+import FeatureFinance
 import FeatureGrades
 import FeatureInbox
 import FeatureOnboarding
@@ -121,6 +122,9 @@ struct MainTabView: View {
                             } label: { Image(systemSymbol: .squareAndArrowDown) }
                         }
                     } label: { Label("الاختبارات", systemSymbol: .pencilAndListClipboard) }
+                    NavigationLink {
+                        FinanceView(model: FinanceViewModel(repository: container.financeRepository)).navigationTitle("المالية")
+                    } label: { Label("المالية", systemSymbol: .creditcardFill) }
                     NavigationLink { CoursesView(model: CoursesViewModel(schedule: container.scheduleRepository,
                                                                          attendance: container.attendanceRepository,
                                                                          clock: container.clock, calendar: container.calendar))

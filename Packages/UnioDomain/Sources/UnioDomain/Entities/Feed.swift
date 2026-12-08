@@ -84,14 +84,56 @@ public struct FinancialTransaction: Hashable, Sendable, Codable, Identifiable {
     public let description: String
     public let debit: Decimal
     public let credit: Decimal
+    /// Running balance after this line (SIS convention: balance = previous − debit + credit; negative = owed).
+    public let balance: Decimal?
+    /// Intake/semester label such as "First - 2026".
+    public let intake: String?
 
-    public init(id: String, date: Date, description: String, debit: Decimal, credit: Decimal) {
+    public init(id: String, date: Date, description: String, debit: Decimal, credit: Decimal,
+                balance: Decimal? = nil, intake: String? = nil) {
         self.id = id
         self.date = date
         self.description = description
         self.debit = debit
         self.credit = credit
+        self.balance = balance
+        self.intake = intake
     }
+}
+
+public struct SemesterFee: Hashable, Sendable, Codable {
+    public let tuition: Decimal?
+    public let scholarship: String?
+    public let scholarshipPercent: Double?
+    public let afterScholarship: Decimal?
+    public let currency: String
+
+    public init(tuition: Decimal?, scholarship: String?, scholarshipPercent: Double?, afterScholarship: Decimal?, currency: String = "SAR") {
+        self.tuition = tuition
+        self.scholarship = scholarship
+        self.scholarshipPercent = scholarshipPercent
+        self.afterScholarship = afterScholarship
+        self.currency = currency
+    }
+}
+
+public struct FinanceSummary: Hashable, Sendable, Codable {
+    public let fee: SemesterFee?
+    public let transactions: [FinancialTransaction]
+    public let openingBalance: Decimal
+    public let closingBalance: Decimal?
+
+    public init(fee: SemesterFee?, transactions: [FinancialTransaction], openingBalance: Decimal, closingBalance: Decimal?) {
+        self.fee = fee
+        self.transactions = transactions
+        self.openingBalance = openingBalance
+        self.closingBalance = closingBalance
+    }
+
+    /// Positive amount the student owes (closing balance below zero), else 0.
+    public var amountDue: Decimal { max(0, -(closingBalance ?? transactions.last?.balance ?? openingBalance)) }
+    /// Positive credit in the student's favour, else 0.
+    public var creditBalance: Decimal { max(0, closingBalance ?? transactions.last?.balance ?? openingBalance) }
 }
 
 public struct AcademicEvent: Hashable, Sendable, Codable, Identifiable {

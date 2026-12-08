@@ -93,3 +93,13 @@ public protocol FeedSource: Sendable {
     var isEnabled: Bool { get async }
     func pull(knownIDs: Set<String>, courses: [CourseCode]) async throws -> FeedPull
 }
+
+/// Read-only finance pages of the SIS (statement + current semester fee).
+public protocol SISFinanceDataSource: Sendable {
+    func fetchFinance(from: DateComponents, to: DateComponents) async throws -> Partial<FinanceSummary>
+}
+
+public protocol FinanceRepository: Sendable {
+    func finance() async -> Snapshot<FinanceSummary>
+    func financeUpdates() -> AsyncStream<Snapshot<FinanceSummary>>
+}

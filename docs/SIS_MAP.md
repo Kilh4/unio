@@ -71,3 +71,15 @@
 2. **جدول الاختبارات: غير موجود في SIS** ← يأتي فقط كـ PDF من `studentaffairs@` (مطابق لخطتك).
 3. **روابط الكلاسات الأونلاين:** غير موجودة في SIS ← من Classroom/الإيميل.
 4. **تنسيق الوقت (12/24 ساعة)** يحتاج تأكيد بصري منك على جدولك.
+
+
+## Finance (mapped 2026-12-09, counts and shapes only)
+
+| Page | Request | Structure |
+|---|---|---|
+| Statement | `GET /sis/students/printstatement/?from_date=dd-mm-yyyy&to_date=dd-mm-yyyy` (same request the page's Print button makes) | `table.listing` rows: Date `dd/mm/yyyy`, Intake `First - 2026`, Remarks (`Kind \| detail \| ref`), Debit, Credit, Balance. First row = Opening Balance (empty date), last row = `Closing Balance:` with colspan 3. Rows sorted ascending. **Balance = previous − debit + credit; negative = owed.** |
+| Current semester fee | `GET /sis/students/cursemesterfee` | two `dl.list-side-by-side`: College/Degree/Program/Major, then Tuition Fee (`SAR 9,999.99`), Student Scholarship, Scholarship Percentage (`99.99…%`), After Scholarship |
+| Pay online | `/sis/students/onlinepayment` | opened in the browser only; the app never handles payments |
+
+Other student pages found in the menu (not used yet): semesterresults (AJAX by `year_sem`), academicadvrems (AJAX by `advisor_id`), courseprereq, sessionschedule, register, gpacalculator, efiles, complaintslist.
+No academic calendar page exists in the SIS.

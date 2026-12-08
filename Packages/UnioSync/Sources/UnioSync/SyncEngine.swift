@@ -14,15 +14,17 @@ public actor SyncEngine: SyncService {
     }
 
     private let remote: any SISDataSource
+    private let finance: (any SISFinanceDataSource)?
     private let database: UnioDatabase
     private let policy: FreshnessPolicy
     private let now: @Sendable () -> Date
     private var running: Task<Report, Never>?
     private var changeContinuations: [UUID: AsyncStream<[SemesterChange]>.Continuation] = [:]
 
-    public init(remote: any SISDataSource, database: UnioDatabase, policy: FreshnessPolicy = .standard,
-                now: @escaping @Sendable () -> Date) {
+    public init(remote: any SISDataSource, finance: (any SISFinanceDataSource)? = nil, database: UnioDatabase,
+                policy: FreshnessPolicy = .standard, now: @escaping @Sendable () -> Date) {
         self.remote = remote
+        self.finance = finance
         self.database = database
         self.policy = policy
         self.now = now
@@ -107,6 +109,19 @@ public actor SyncEngine: SyncService {
                 try? await database.save(student, as: .student, at: now())
                 report.refreshed.append(.student)
             }
+        }
+
+        // 4. Finance (statement + current fee), once a day.
+        if let finance, await needsRefresh(.finance, force: force) {
+            do {
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = TimeZone(identifier: "Asia/Riyadh") ?? .current
+                let to = calendar.dateComponents([.year, .month, .day], from: now().addingTimeInterval(366 * 86_400))
+                let result = try await finance.fetchFinance(from: DateComponents(year: 2015, month: 1, day: 1), to: to)
+                report.warnings += result.warnings
+                try await database.save(result.value, as: .finance, at: now())
+                report.refreshed.append(.finance)
+            } catch { report.errors.append(Self.map(error)) }
         }
         return report
     }

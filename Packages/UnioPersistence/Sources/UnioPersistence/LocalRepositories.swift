@@ -112,6 +112,32 @@ public struct LocalAttendanceRepository: AttendanceRepository {
     public func log(_ entry: AttendanceEntry) async throws { try await database.save(attendance: entry) }
 }
 
+public struct LocalFinanceRepository: FinanceRepository {
+    let database: UnioDatabase
+    let policy: FreshnessPolicy
+    let now: @Sendable () -> Date
+
+    public init(database: UnioDatabase, policy: FreshnessPolicy = .standard, now: @escaping @Sendable () -> Date) {
+        self.database = database
+        self.policy = policy
+        self.now = now
+    }
+
+    public func finance() async -> Snapshot<FinanceSummary> {
+        let stored = try? await database.load(FinanceSummary.self, key: .finance)
+        return Snapshot(value: stored?.value, lastUpdated: stored?.updatedAt,
+                        isStale: policy.isStale(.finance, updatedAt: stored?.updatedAt, now: now()))
+    }
+
+    public func financeUpdates() -> AsyncStream<Snapshot<FinanceSummary>> {
+        let policy = self.policy, now = self.now
+        return database.observe(FinanceSummary.self, key: .finance).mapStream { stored in
+            Snapshot(value: stored?.value, lastUpdated: stored?.updatedAt,
+                     isStale: policy.isStale(.finance, updatedAt: stored?.updatedAt, now: now()))
+        }
+    }
+}
+
 public struct LocalAnnouncementRepository: AnnouncementRepository {
     let database: UnioDatabase
     public init(database: UnioDatabase) { self.database = database }

@@ -28,6 +28,7 @@ packages:
   UnioGoogle: { path: Packages/UnioGoogle }
   UnioAnnouncements: { path: Packages/UnioAnnouncements }
   FeatureInbox: { path: Packages/Features/FeatureInbox }
+  FeatureFinance: { path: Packages/Features/FeatureFinance }
   FeatureToday: { path: Packages/Features/FeatureToday }
   FeatureSchedule: { path: Packages/Features/FeatureSchedule }
   FeatureExams: { path: Packages/Features/FeatureExams }
@@ -53,6 +54,7 @@ targets:
       - package: UnioGoogle
       - package: UnioAnnouncements
       - package: FeatureInbox
+      - package: FeatureFinance
       - package: FeatureToday
       - package: FeatureSchedule
       - package: FeatureExams
