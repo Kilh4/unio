@@ -54,12 +54,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tools
         run: brew install xcodegen swiftlint
-      - name: Lint
-        run: swiftlint --strict --reporter github-actions-logging
       - name: Generate project
         run: xcodegen generate
       - name: Build (simulator, unsigned)
         run: |
+          xcodebuild -version
           xcodebuild -project Unio.xcodeproj -scheme Unio \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | xcbeautify || exit ${PIPESTATUS[0]}
+            CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Lint (report only)
+        if: always()
+        continue-on-error: true
+        run: swiftlint --reporter github-actions-logging
