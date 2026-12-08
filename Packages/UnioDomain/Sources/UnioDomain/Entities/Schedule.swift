@@ -11,6 +11,11 @@ public enum Weekday: Int, CaseIterable, Sendable, Codable, Comparable {
     }
 
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    /// Arabic day name (used by Siri answers and notifications).
+    public var arabicName: String {
+        ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][rawValue - 1]
+    }
 }
 
 /// Wall-clock time of day in minutes since midnight.

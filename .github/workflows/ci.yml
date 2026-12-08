@@ -24,6 +24,7 @@ jobs:
           - Packages/UnioPreviewSupport
           - Packages/UnioGoogle
           - Packages/UnioAnnouncements
+          - Packages/UnioLiveActivity
           - Packages/Features/FeatureToday
           - Packages/Features/FeatureSchedule
           - Packages/Features/FeatureExams

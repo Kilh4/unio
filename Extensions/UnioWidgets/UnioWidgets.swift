@@ -10,6 +10,7 @@ struct UnioWidgetBundle: WidgetBundle {
     var body: some Widget {
         NextLectureWidget()
         ExamCountdownWidget()
+        LectureLiveActivity()
     }
 }
 

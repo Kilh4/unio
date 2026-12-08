@@ -6,6 +6,8 @@ import UnioCore
 import UnioDomain
 import UnioGoogle
 import UnioPDF
+import UnioPersistence
+import UnioSync
 import WidgetKit
 import FeatureSettings
 
@@ -57,6 +59,7 @@ final class AppState {
 
     func foregroundRefresh(force: Bool = false) async {
         guard let container, phase == .ready else { return }
+        await refreshLiveActivity()
         // Respect the server: at most one foreground sync every 5 minutes unless forced (pull-to-refresh).
         guard force || container.clock.now.timeIntervalSince(lastForegroundSync) > 300 else { return }
         lastForegroundSync = container.clock.now
@@ -70,6 +73,16 @@ final class AppState {
                                                                      onlineLeadMinutes: settings.onlineClassReminderMinutes)
             }
         }
+    }
+
+    func refreshLiveActivity() async {
+        #if canImport(ActivityKit)
+        guard let container else { return }
+        let links = (try? await container.database.load(FeedState.self, key: .feed)?.value.onlineLinks) ?? [:]
+        await LiveActivityManager.refresh(schedule: await container.scheduleRepository.schedule().value, onlineLinks: links,
+                                          now: container.clock.now, calendar: container.calendar,
+                                          enabled: settings.liveActivities)
+        #endif
     }
 
     // MARK: Google (read-only)
@@ -141,6 +154,9 @@ final class AppState {
     }
 
     func logout() async {
+        #if canImport(ActivityKit)
+        await LiveActivityManager.endAll()
+        #endif
         await container?.logout()
         NotificationScheduler.removeAll()
         WidgetCenter.shared.reloadAllTimelines()
