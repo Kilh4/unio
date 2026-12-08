@@ -39,6 +39,7 @@ packages:
   FeatureCourses: { path: Packages/Features/FeatureCourses }
   FeatureSettings: { path: Packages/Features/FeatureSettings }
   FeatureOnboarding: { path: Packages/Features/FeatureOnboarding }
+  SFSafeSymbols: { url: https://github.com/SFSafeSymbols/SFSafeSymbols.git, from: "6.0.0" }
 targets:
   Unio:
     type: application
@@ -59,6 +60,9 @@ targets:
       - package: FeatureInbox
       - package: FeatureFinance
       - package: UnioLiveActivity
+      - package: UnioHub
+      - package: FeatureHub
+      - package: SFSafeSymbols
       - package: FeatureToday
       - package: FeatureSchedule
       - package: FeatureExams
