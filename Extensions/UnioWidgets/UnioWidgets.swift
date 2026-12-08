@@ -33,13 +33,17 @@ struct LectureProvider: TimelineProvider {
     func placeholder(in context: Context) -> LectureEntry { LectureEntry(date: .now, next: nil, title: "—") }
 
     func getSnapshot(in context: Context, completion: @escaping (LectureEntry) -> Void) {
-        Task { completion(await entries(from: .now).first ?? placeholder(in: context)) }
+        // WidgetKit's completion handlers are not Sendable; they are safe to call from any thread.
+        nonisolated(unsafe) let done = completion
+        let fallback = placeholder(in: context)
+        Task { done(await entries(from: .now).first ?? fallback) }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LectureEntry>) -> Void) {
+        nonisolated(unsafe) let done = completion
         Task {
             let list = await entries(from: .now)
-            completion(Timeline(entries: list, policy: .after(list.last?.date.addingTimeInterval(60) ?? .now.addingTimeInterval(1800))))
+            done(Timeline(entries: list, policy: .after(list.last?.date.addingTimeInterval(60) ?? .now.addingTimeInterval(1800))))
         }
     }
 
@@ -124,13 +128,15 @@ struct ExamProvider: TimelineProvider {
     func placeholder(in context: Context) -> ExamEntry { ExamEntry(date: .now, exam: nil, start: nil) }
 
     func getSnapshot(in context: Context, completion: @escaping (ExamEntry) -> Void) {
-        Task { completion(await entry()) }
+        nonisolated(unsafe) let done = completion
+        Task { done(await entry()) }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ExamEntry>) -> Void) {
+        nonisolated(unsafe) let done = completion
         Task {
             let entry = await entry()
-            completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(3600))))
+            done(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(3600))))
         }
     }
 
