@@ -37,6 +37,9 @@ public struct EmptyStateView: View {
     private let symbol: SFSymbol
     private let bundle: Bundle?
 
+    // Discrete bounce once on appear (the indefinite variant needs iOS 18).
+    @State private var appeared = false
+
     public init(_ title: LocalizedStringKey, message: LocalizedStringKey, symbol: SFSymbol, bundle: Bundle? = nil) {
         self.title = title
         self.message = message
@@ -49,13 +52,14 @@ public struct EmptyStateView: View {
             Image(systemSymbol: symbol)
                 .font(.system(size: 44, weight: .semibold))
                 .foregroundStyle(UnioColor.brand.gradient)
-                .symbolEffect(.bounce, options: .nonRepeating)
+                .symbolEffect(.bounce, value: appeared)
             Text(title, bundle: bundle).font(UnioFont.title)
             Text(message, bundle: bundle).font(UnioFont.body).foregroundStyle(UnioColor.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(UnioSpacing.xl)
         .frame(maxWidth: .infinity)
+        .onAppear { appeared = true }
     }
 }
 
