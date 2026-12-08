@@ -12,6 +12,7 @@ public struct FreshnessPolicy: Sendable {
     public static let standard = FreshnessPolicy(ttl: [
         .schedule: 12 * hour, .semesters: 24 * hour, .student: 7 * 24 * hour,
         .transcript: 6 * hour, .exams: 12 * hour,
+        .feed: 0.5 * hour, .assignments: 1 * hour, .finance: 24 * hour, .calendar: 7 * 24 * hour,
     ])
 
     public func isStale(_ key: ResourceKey, updatedAt: Date?, now: Date) -> Bool {
@@ -109,6 +110,28 @@ public struct LocalAttendanceRepository: AttendanceRepository {
     }
 
     public func log(_ entry: AttendanceEntry) async throws { try await database.save(attendance: entry) }
+}
+
+public struct LocalAnnouncementRepository: AnnouncementRepository {
+    let database: UnioDatabase
+    public init(database: UnioDatabase) { self.database = database }
+
+    public func announcements() async -> [Announcement] { (try? await database.announcements()) ?? [] }
+    public func announcementUpdates() -> AsyncStream<[Announcement]> { database.observeAnnouncements() }
+    public func markRead(id: String) async throws { try await database.markAnnouncementRead(id: id) }
+}
+
+public struct LocalAssignmentRepository: AssignmentRepository {
+    let database: UnioDatabase
+    public init(database: UnioDatabase) { self.database = database }
+
+    public func assignments() async -> [Assignment] {
+        (try? await database.load([Assignment].self, key: .assignments)?.value) ?? []
+    }
+
+    public func assignmentUpdates() -> AsyncStream<[Assignment]> {
+        database.observe([Assignment].self, key: .assignments).mapStream { $0?.value ?? [] }
+    }
 }
 
 extension AsyncStream where Element: Sendable {

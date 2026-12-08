@@ -62,7 +62,7 @@ public final class UnioDatabase: Sendable {
 
 /// Keys of single-document resources stored as JSON.
 public enum ResourceKey: String, Sendable, CaseIterable {
-    case schedule, transcript, student, exams, semesters
+    case schedule, transcript, student, exams, semesters, assignments, feed, finance, calendar, attendanceWarnings
 }
 
 public struct StoredResource<Value: Codable & Sendable>: Sendable {

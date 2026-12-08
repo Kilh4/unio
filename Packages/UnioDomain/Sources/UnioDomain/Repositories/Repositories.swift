@@ -70,3 +70,26 @@ public protocol AnnouncementRepository: Sendable {
 public protocol SyncService: Sendable {
     func refreshAll(force: Bool) async -> [UnioError]
 }
+
+public protocol AssignmentRepository: Sendable {
+    func assignments() async -> [Assignment]
+    func assignmentUpdates() -> AsyncStream<[Assignment]>
+}
+
+/// Everything a non-SIS feed (Gmail, Classroom) can provide in one pull.
+public struct FeedPull: Sendable {
+    public var announcements: [Announcement]
+    public var assignments: [Assignment]?
+
+    public init(announcements: [Announcement], assignments: [Assignment]? = nil) {
+        self.announcements = announcements
+        self.assignments = assignments
+    }
+}
+
+/// A remote feed. `knownIDs` lets the source skip items already stored.
+public protocol FeedSource: Sendable {
+    var name: String { get }
+    var isEnabled: Bool { get async }
+    func pull(knownIDs: Set<String>, courses: [CourseCode]) async throws -> FeedPull
+}
