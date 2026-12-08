@@ -6,6 +6,7 @@ jobs:
     runs-on: macos-26
     env:
       UNIO_TEAM_ID: ${{ secrets.UNIO_TEAM_ID }}
+      UNIO_GOOGLE_CLIENT_ID: ${{ secrets.UNIO_GOOGLE_CLIENT_ID }}
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       APP_STORE_CONNECT_KEY: ${{ secrets.ASC_KEY_P8 }}

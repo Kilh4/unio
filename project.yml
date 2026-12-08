@@ -30,6 +30,8 @@ packages:
   FeatureInbox: { path: Packages/Features/FeatureInbox }
   FeatureFinance: { path: Packages/Features/FeatureFinance }
   UnioLiveActivity: { path: Packages/UnioLiveActivity }
+  UnioHub: { path: Packages/UnioHub }
+  FeatureHub: { path: Packages/Features/FeatureHub }
   FeatureToday: { path: Packages/Features/FeatureToday }
   FeatureSchedule: { path: Packages/Features/FeatureSchedule }
   FeatureExams: { path: Packages/Features/FeatureExams }
@@ -80,10 +82,13 @@ targets:
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         UNIO_GOOGLE_CLIENT_ID: $(UNIO_GOOGLE_CLIENT_ID)
+        UNIO_HUB_URL: https://fpyqpynqbnphlpvyoara.supabase.co
+        UNIO_HUB_KEY: sb_publishable_EIh0fpS1OMzIIUBVz7gvag_INu1AYRn
     entitlements:
       path: App/Unio.entitlements
       properties:
         com.apple.security.application-groups: [group.app.unio.ios]
+        com.apple.developer.applesignin: [Default]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.unio.ios

@@ -20,6 +20,8 @@ public enum CredentialKey: String, Sendable, CaseIterable {
     case sisPassword = "sis.password.biometric"
     case googleRefreshToken = "google.refresh"
     case notionToken = "notion.token"
+    /// Unio Hub (Supabase) session JSON. Separate identity from the SIS.
+    case hubSession = "hub.session"
 }
 
 public enum CredentialError: Error, Sendable, Equatable {

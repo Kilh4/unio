@@ -3,6 +3,7 @@ import UnioAnnouncements
 import UnioCore
 import UnioDomain
 import UnioGoogle
+import UnioHub
 import UnioNetworking
 import UnioPersistence
 import UnioSecurity
@@ -28,6 +29,8 @@ final class AppContainer {
     /// Present only when this build has a Google OAuth client ID (Info.plist `UNIO_GOOGLE_CLIENT_ID`).
     let googleAuth: GoogleAuthService?
     let feedSync: FeedSyncEngine
+    /// Shared course spaces (Supabase). Separate identity; never sees SIS credentials.
+    let hub: any HubService
 
     lazy var scheduleRepository: any ScheduleRepository = LocalScheduleRepository(database: database, now: { [clock = self.clock] in clock.now })
     lazy var transcriptRepository: any TranscriptRepository = LocalTranscriptRepository(database: database, now: { [clock = self.clock] in clock.now })
@@ -107,6 +110,18 @@ final class AppContainer {
         self.cookieStorage = cookieStorage
         self.sis = sis
         self.sync = SyncEngine(remote: sis, finance: sis, database: database, now: { clock.now })
+        if let hubConfig = HubConfig.fromBundle() {
+            let hubConfiguration = URLSessionConfiguration.ephemeral
+            hubConfiguration.httpCookieStorage = nil
+            hubConfiguration.urlCache = nil
+            hubConfiguration.timeoutIntervalForRequest = 120
+            let hubHTTP = PoliteHTTPClient(base: URLSessionHTTPClient(session: URLSession(configuration: hubConfiguration)),
+                                           allowlist: HostAllowlist(hosts: [hubConfig.host]),
+                                           limiter: RateLimiter(minimumInterval: .milliseconds(100)))
+            self.hub = SupabaseHub(config: hubConfig, http: hubHTTP, credentials: credentials, clock: clock)
+        } else {
+            self.hub = UnavailableHub()
+        }
         self.googleAuth = googleAuth
         self.feedSync = FeedSyncEngine(sources: sources, database: database,
                                        engine: AnnouncementEngine(summarizer: summarizer), now: { clock.now })
@@ -121,6 +136,7 @@ final class AppContainer {
 
     func logout() async {
         await googleAuth?.signOut()
+        await hub.signOut()
         cookieStorage.cookies?.forEach(cookieStorage.deleteCookie)
         try? await SecureEraser(store: credentials, eraseData: { [database] in try await database.eraseAll() }).eraseEverything()
     }

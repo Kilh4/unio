@@ -8,6 +8,7 @@ import FeatureCourses
 import FeatureExams
 import FeatureFinance
 import FeatureGrades
+import FeatureHub
 import FeatureInbox
 import FeatureOnboarding
 import FeatureSchedule
@@ -122,6 +123,10 @@ struct MainTabView: View {
                             } label: { Image(systemSymbol: .squareAndArrowDown) }
                         }
                     } label: { Label("الاختبارات", systemSymbol: .pencilAndListClipboard) }
+                    NavigationLink {
+                        HubView(model: HubViewModel(hub: container.hub, schedule: container.scheduleRepository),
+                                currentTerm: "")
+                    } label: { Label("مساحة المواد", systemSymbol: .person3Fill) }
                     NavigationLink {
                         FinanceView(model: FinanceViewModel(repository: container.financeRepository)).navigationTitle("المالية")
                     } label: { Label("المالية", systemSymbol: .creditcardFill) }

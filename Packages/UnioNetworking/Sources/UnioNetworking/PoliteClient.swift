@@ -73,7 +73,7 @@ public actor PoliteHTTPClient: HTTPClient {
                 case 500..<600: throw NetworkError.http(status: response.status)
                 default: return response
                 }
-            } catch let error as NetworkError where error.isRetryable && attempt + 1 < maxAttempts {
+            } catch let error as NetworkError where error.isRetryable && request.method == .get && attempt + 1 < maxAttempts {
                 attempt += 1
                 try await Task.sleep(for: baseDelay * (1 << (attempt - 1)))
             }

@@ -25,6 +25,7 @@ jobs:
           - Packages/UnioGoogle
           - Packages/UnioAnnouncements
           - Packages/UnioLiveActivity
+          - Packages/UnioHub
           - Packages/Features/FeatureToday
           - Packages/Features/FeatureSchedule
           - Packages/Features/FeatureExams
@@ -34,6 +35,7 @@ jobs:
           - Packages/Features/FeatureOnboarding
           - Packages/Features/FeatureInbox
           - Packages/Features/FeatureFinance
+          - Packages/Features/FeatureHub
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update && apt-get install -y libsqlite3-dev

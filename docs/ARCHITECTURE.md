@@ -108,6 +108,7 @@ sequenceDiagram
 * The database file uses `completeUntilFirstUserAuthentication` (so background sync works) and
   the app is gated behind Face ID / passcode.
 * Logout = `SecureEraser`: Keychain + database + cookies wiped.
+* Google and the course hub use their own cookie-less sessions with their own allowlists; the SIS session only ever reaches the SIS host.
 * Only GET requests to the university. Clear User-Agent `Unio/1.0 (personal student client; iOS)`.
 
 ## Package map
@@ -124,6 +125,10 @@ sequenceDiagram
 | UnioPDF | Exam schedule text parser, conflict engine | ✅ (PDFKit part on iOS) |
 | UnioDesignSystem | Tokens, components | macOS CI |
 | UnioPreviewSupport | Fake data + mock repositories for previews/tests | ✅ |
+| UnioGoogle | Read-only Google: PKCE OAuth, Gmail, Classroom | ✅ |
+| UnioAnnouncements | On-device classifier, dedupe, ranking, attendance warnings, Meet links | ✅ |
+| UnioHub | Supabase REST client for shared course spaces | ✅ |
+| UnioLiveActivity | ActivityKit attributes shared by app and widget | builds |
 | Features/* | ViewModels (Linux) + Views (iOS) | ViewModels ✅ |
 
 ## When SIS changes its HTML

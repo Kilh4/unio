@@ -5,7 +5,7 @@ import FoundationNetworking
 import UnioCore
 
 public struct HTTPRequest: Sendable, Hashable {
-    public enum Method: String, Sendable { case get = "GET", post = "POST" }
+    public enum Method: String, Sendable { case get = "GET", post = "POST", patch = "PATCH", delete = "DELETE" }
     public var url: URL
     public var method: Method
     public var headers: [String: String]
