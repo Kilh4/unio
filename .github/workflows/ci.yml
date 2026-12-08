@@ -4,6 +4,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One run per branch at a time: a new push cancels the old run (saves macOS minutes).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   packages-linux:
     name: Package tests (Linux, fast)
@@ -56,12 +61,22 @@ jobs:
         run: brew install xcodegen swiftlint
       - name: Generate project
         run: xcodegen generate
-      - name: Build (simulator, unsigned)
+      - name: Build unsigned device archive
         run: |
           xcodebuild -version
-          xcodebuild -project Unio.xcodeproj -scheme Unio \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO -quiet build
+          xcodebuild -project Unio.xcodeproj -scheme Unio -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Unio.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet archive
+      - name: Package Unio.ipa (unsigned, for Sideloadly)
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Unio.xcarchive/Products/Applications/Unio.app build/Payload/
+          cd build && zip -qry Unio.ipa Payload && ls -lh Unio.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unio-ipa
+          path: build/Unio.ipa
+          retention-days: 30
       - name: Lint (report only)
         if: always()
         continue-on-error: true

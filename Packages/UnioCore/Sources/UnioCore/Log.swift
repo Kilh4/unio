@@ -11,19 +11,22 @@ public struct Log: Sendable {
 
     public func info(_ message: @autoclosure () -> String) {
         #if canImport(OSLog)
-        Logger(subsystem: Log.subsystem, category: category).info("\(message(), privacy: .private)")
+        let text = message()
+        Logger(subsystem: Log.subsystem, category: category).info("\(text, privacy: .private)")
         #endif
     }
 
     public func error(_ message: @autoclosure () -> String) {
         #if canImport(OSLog)
-        Logger(subsystem: Log.subsystem, category: category).error("\(message(), privacy: .private)")
+        let text = message()
+        Logger(subsystem: Log.subsystem, category: category).error("\(text, privacy: .private)")
         #endif
     }
 
     public func debug(_ message: @autoclosure () -> String) {
         #if canImport(OSLog) && DEBUG
-        Logger(subsystem: Log.subsystem, category: category).debug("\(message(), privacy: .private)")
+        let text = message()
+        Logger(subsystem: Log.subsystem, category: category).debug("\(text, privacy: .private)")
         #endif
     }
 
