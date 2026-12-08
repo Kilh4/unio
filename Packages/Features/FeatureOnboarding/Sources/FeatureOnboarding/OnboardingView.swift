@@ -1,0 +1,111 @@
+#if canImport(SwiftUI)
+import SwiftUI
+import SFSafeSymbols
+import UnioDesignSystem
+
+/// Three short intro pages → SIS login (on the university's real page) → Face ID & notifications.
+public struct OnboardingView: View {
+    @State private var model: OnboardingModel
+    private let onCookies: @MainActor ([HTTPCookie]) -> Void
+    private let onRequestPermissions: @MainActor () async -> Void
+    private let onFinish: @MainActor () -> Void
+
+    public init(model: OnboardingModel,
+                onCookies: @escaping @MainActor ([HTTPCookie]) -> Void,
+                onRequestPermissions: @escaping @MainActor () async -> Void,
+                onFinish: @escaping @MainActor () -> Void) {
+        _model = State(initialValue: model)
+        self.onCookies = onCookies
+        self.onRequestPermissions = onRequestPermissions
+        self.onFinish = onFinish
+    }
+
+    public var body: some View {
+        ZStack {
+            UnioColor.heroGradient.ignoresSafeArea()
+            OrbField(opacity: 0.6).ignoresSafeArea()
+            VStack(spacing: UnioSpacing.lg) {
+                ProgressView(value: model.progress).tint(.white).padding(.horizontal, UnioSpacing.xl)
+                Group {
+                    switch model.step {
+                    case .welcome:
+                        page(symbol: .sparkles, title: "أهلاً في Unio",
+                             text: "جدولك، قاعاتك، درجاتك، اختباراتك وكلاساتك الأونلاين — كلها في مكان واحد، ومحدّثة لحالها.")
+                    case .unofficial:
+                        page(symbol: .infoCircleFill, title: "تطبيق شخصي غير رسمي",
+                             text: "Unio تطبيق شخصي غير رسمي، غير تابع لكليات الأصالة. يقرأ بياناتك من حسابك أنت فقط، وقراءة فقط.")
+                    case .privacy:
+                        page(symbol: .lockShieldFill, title: "بياناتك تبقى على جوالك",
+                             text: "كلمة المرور تُكتب في صفحة الجامعة نفسها فقط. لا خادم وسيط، لا تحليلات، والبيانات مشفّرة ومقفلة بـ Face ID.")
+                    case .sisLogin:
+                        VStack(spacing: UnioSpacing.sm) {
+                            Text("سجّل دخولك في صفحة الجامعة", bundle: .module).font(UnioFont.title).foregroundStyle(.white)
+                            if let error = model.loginError {
+                                Text(error).font(UnioFont.caption).foregroundStyle(.white).padding(8)
+                                    .background(.red.opacity(0.4), in: Capsule())
+                            }
+                            #if os(iOS)
+                            SISLoginWebView { cookies in
+                                onCookies(cookies)
+                                model.loginFinished(cookieNames: cookies.map(\.name))
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: UnioRadius.lg, style: .continuous))
+                            #endif
+                        }
+                    case .permissions:
+                        page(symbol: .faceid, title: "آخر خطوة",
+                             text: "فعّل Face ID لقفل التطبيق، والتنبيهات عشان يوصلك تغيير القاعة والدرجة الجديدة ورابط الكلاس أول بأول.")
+                    case .done:
+                        page(symbol: .checkmarkSealFill, title: "جاهز!", text: "نجيب بياناتك الحين…")
+                    }
+                }
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                .padding(.horizontal, UnioSpacing.lg)
+
+                Spacer(minLength: 0)
+                if model.step != .sisLogin { primaryButton }
+            }
+            .padding(.vertical, UnioSpacing.lg)
+            .animation(UnioMotion.smooth, value: model.step)
+        }
+    }
+
+    private var primaryButton: some View {
+        Button {
+            Task {
+                switch model.step {
+                case .permissions:
+                    await onRequestPermissions()
+                    model.next()
+                    onFinish()
+                case .done: onFinish()
+                default: model.next()
+                }
+            }
+        } label: {
+            Text(model.step == .permissions ? "فعّل وكمّل" : "التالي", bundle: .module)
+                .font(UnioFont.headline).frame(maxWidth: .infinity, minHeight: 52)
+        }
+        .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(UnioColor.brand)
+        .clipShape(Capsule())
+        .padding(.horizontal, UnioSpacing.lg)
+        .sensoryFeedback(.impact, trigger: model.step)
+    }
+
+    private func page(symbol: SFSymbol, title: LocalizedStringKey, text: LocalizedStringKey) -> some View {
+        VStack(spacing: UnioSpacing.md) {
+            Image(systemSymbol: symbol).font(.system(size: 64, weight: .semibold)).foregroundStyle(.white)
+                .symbolEffect(.bounce, value: model.step)
+            Text(title, bundle: .module).font(UnioFont.hero).multilineTextAlignment(.center)
+            Text(text, bundle: .module).font(UnioFont.body).multilineTextAlignment(.center).opacity(0.9)
+        }
+        .foregroundStyle(.white)
+        .frame(maxHeight: .infinity)
+    }
+}
+
+#Preview("ترحيب") {
+    OnboardingView(model: OnboardingModel(), onCookies: { _ in }, onRequestPermissions: {}, onFinish: {})
+        .environment(\.layoutDirection, .rightToLeft)
+}
+#endif

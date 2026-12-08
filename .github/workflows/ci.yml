@@ -1,0 +1,58 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  packages-linux:
+    name: Package tests (Linux, fast)
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - Packages/UnioCore
+          - Packages/UnioDomain
+          - Packages/UnioNetworking
+          - Packages/UnioSIS
+          - Packages/UnioPDF
+          - Packages/UnioPersistence
+          - Packages/UnioSecurity
+          - Packages/UnioSync
+          - Packages/UnioPreviewSupport
+          - Packages/Features/FeatureToday
+          - Packages/Features/FeatureSchedule
+          - Packages/Features/FeatureExams
+          - Packages/Features/FeatureGrades
+          - Packages/Features/FeatureCourses
+          - Packages/Features/FeatureSettings
+          - Packages/Features/FeatureOnboarding
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y libsqlite3-dev
+      - run: swift test --package-path ${{ matrix.package }}
+
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-architecture.sh
+
+  ios:
+    name: iOS build + lint
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: brew install xcodegen swiftlint
+      - name: Lint
+        run: swiftlint --strict --reporter github-actions-logging
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build (simulator, unsigned)
+        run: |
+          xcodebuild -project Unio.xcodeproj -scheme Unio \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | xcbeautify || exit ${PIPESTATUS[0]}

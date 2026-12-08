@@ -1,0 +1,2 @@
+app_identifier("app.unio.ios")
+team_id(ENV["UNIO_TEAM_ID"])

@@ -1,0 +1,109 @@
+name: Unio
+options:
+  bundleIdPrefix: app.unio
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: ar
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ${UNIO_TEAM_ID}
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+packages:
+  UnioCore: { path: Packages/UnioCore }
+  UnioDomain: { path: Packages/UnioDomain }
+  UnioDesignSystem: { path: Packages/UnioDesignSystem }
+  UnioNetworking: { path: Packages/UnioNetworking }
+  UnioSIS: { path: Packages/UnioSIS }
+  UnioPDF: { path: Packages/UnioPDF }
+  UnioPersistence: { path: Packages/UnioPersistence }
+  UnioSecurity: { path: Packages/UnioSecurity }
+  UnioSync: { path: Packages/UnioSync }
+  UnioPreviewSupport: { path: Packages/UnioPreviewSupport }
+  FeatureToday: { path: Packages/Features/FeatureToday }
+  FeatureSchedule: { path: Packages/Features/FeatureSchedule }
+  FeatureExams: { path: Packages/Features/FeatureExams }
+  FeatureGrades: { path: Packages/Features/FeatureGrades }
+  FeatureCourses: { path: Packages/Features/FeatureCourses }
+  FeatureSettings: { path: Packages/Features/FeatureSettings }
+  FeatureOnboarding: { path: Packages/Features/FeatureOnboarding }
+targets:
+  Unio:
+    type: application
+    platform: iOS
+    sources: [App/Sources, App/Resources]
+    dependencies:
+      - package: UnioCore
+      - package: UnioDomain
+      - package: UnioDesignSystem
+      - package: UnioNetworking
+      - package: UnioSIS
+      - package: UnioPDF
+      - package: UnioPersistence
+      - package: UnioSecurity
+      - package: UnioSync
+      - package: FeatureToday
+      - package: FeatureSchedule
+      - package: FeatureExams
+      - package: FeatureGrades
+      - package: FeatureCourses
+      - package: FeatureSettings
+      - package: FeatureOnboarding
+      - target: UnioWidgets
+        embed: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Unio
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, en]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSFaceIDUsageDescription: Unio يستخدم Face ID لقفل بياناتك الجامعية على جهازك.
+        BGTaskSchedulerPermittedIdentifiers: [app.unio.ios.refresh]
+        UIBackgroundModes: [fetch]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: App/Unio.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.unio.ios]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.unio.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+  UnioWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/UnioWidgets]
+    dependencies:
+      - package: UnioCore
+      - package: UnioDomain
+      - package: UnioDesignSystem
+      - package: UnioPersistence
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Extensions/UnioWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Unio
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Extensions/UnioWidgets/UnioWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.unio.ios]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.unio.ios.widgets
+schemes:
+  Unio:
+    build:
+      targets: { Unio: all }
+    test:
+      gatherCoverageData: true

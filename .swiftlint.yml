@@ -1,0 +1,19 @@
+included: [App, Extensions, Packages]
+excluded: [Packages/*/.build, Packages/Features/*/.build]
+disabled_rules: [trailing_comma, todo, identifier_name]
+opt_in_rules: [empty_count, first_where, contains_over_first_not_nil, sorted_first_last, fatal_error_message]
+line_length: { warning: 140, error: 180 }
+type_body_length: { warning: 300, error: 500 }
+file_length: { warning: 500, error: 800 }
+custom_rules:
+  no_print:
+    name: "No print"
+    regex: '^\s*print\('
+    message: "Use UnioCore.Log (never log HTML, cookies or tokens)."
+    severity: error
+  no_date_init_in_features:
+    name: "Inject time"
+    included: "Packages/Features/.*/.*ViewModel\\.swift"
+    regex: 'Date\(\)'
+    message: "Use the injected DateProvider."
+    severity: error

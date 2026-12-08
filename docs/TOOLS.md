@@ -33,7 +33,7 @@
 |---|---|---|---|---|---|---|---|---|
 | 13 | [pointfreeco/swift-composable-architecture](https://github.com/pointfreeco/swift-composable-architecture) | إطار TCA | قوي لكن ثقيل ومخالف لقرار MVVM بدون ADR | MIT | 15,044 | 31 | 2026-11-05 | **مرجع فقط** |
 | 14 | [pointfreeco/swift-dependencies](https://github.com/pointfreeco/swift-dependencies) | حقن اعتماديات بأسلوب Environment | بديل Factory؛ أثقل قليلاً ويجر اعتماديات pointfree | MIT | 2,207 | 16 | 2026-10-30 | **احتياط** |
-| 15 | [hmlongco/Factory](https://github.com/hmlongco/Factory) | حاوية DI خفيفة وآمنة وقت الترجمة | حاوية Composition Root فقط، مع Constructor Injection في كل مكان آخر | MIT | 2,941 | 1 | 2026-12-05 | **نستخدمها الآن** |
+| 15 | [hmlongco/Factory](https://github.com/hmlongco/Factory) | حاوية DI خفيفة وآمنة وقت الترجمة | استبدلناها بـ AppContainer مكتوب يدوياً (ADR 0001)؛ نرجع لها لو كبر الرسم البياني | MIT | 2,941 | 1 | 2026-12-05 | **احتياط** |
 | 16 | [pointfreeco/swift-sharing](https://github.com/pointfreeco/swift-sharing) | حالة مشتركة مع حفظ | GRDB + Observation يغطون الحاجة | MIT | 806 | 10 | 2026-12-03 | **مرجع فقط** |
 | 17 | [apple/swift-async-algorithms](https://github.com/apple/swift-async-algorithms) | debounce/merge/throttle لـ AsyncSequence | دمج تدفقات المزامنة، تقييد التحديث، ودمج مصادر الخلاصة | Apache-2.0 | 3,718 | 101 | 2026-11-23 | **نستخدمها الآن** |
 
@@ -105,33 +105,34 @@
 | 49 | [moodlehq/moodleapp](https://github.com/moodlehq/moodleapp) | تطبيق Moodle الرسمي | أسماء دوال Web Service وسلوك token.php للإصدارات القديمة | Apache-2.0 | 1,013 | 10 | 2026-12-04 | **مرجع فقط** |
 | 50 | [dkhamsing/open-source-ios-apps](https://github.com/dkhamsing/open-source-ios-apps) | قائمة تطبيقات iOS مفتوحة المصدر | أمثلة SwiftUI حقيقية (تقويم، ودجات، Live Activities) | CC0-1.0 | 53,706 | 5 | 2026-12-08 | **مرجع فقط** |
 
-## المختار النهائي (14 حزمة/أداة)
+## المختار النهائي (13 حزمة/أداة)
+
+تحديث 2026-12-08: Factory نزلت إلى **احتياط** لأن Composition Root صار `AppContainer` مكتوب يدوياً (أبسط، بدون اعتمادية، شوف ADR 0001).
+
+### داخل الكود الآن (مثبتة في Package.swift)
 
 | الحزمة | الوحدة اللي تستخدمها | السبب |
 |---|---|---|
 | SwiftSoup | UnioSIS | تحليل HTML صفحات SIS، ويشتغل على Linux للاختبار في CI |
 | GRDB.swift | UnioPersistence | مصدر الحقيقة المحلي، Migrations، ValueObservation → AsyncStream، يعمل في App Group مع الودجات |
-| Factory | UnioApp (Composition Root فقط) | DI خفيف وآمن، بدون Singletons مخفية في الميزات |
-| swift-async-algorithms | UnioSync, UnioAnnouncements | دمج/تقييد تدفقات المزامنة |
-| swift-collections | UnioAnnouncements | OrderedDictionary لإزالة التكرار في الخلاصة |
 | SFSafeSymbols | UnioDesignSystem | أيقونات آمنة وقت الترجمة |
 | Pow | UnioDesignSystem | تأثيرات وHaptics مدروسة |
-| swift-clocks | UnioCore + الاختبارات | عدّ تنازلي وتنبيهات قابلة للاختبار |
-| swift-snapshot-testing | اختبارات الميزات | لقطات الواجهات |
-| swift-custom-dump | كل الاختبارات | فروقات مقروءة |
-| SwiftLint | CI | جودة + منع import مخالف |
-| SwiftFormat | CI | تنسيق |
-| XcodeGen | البناء | توليد المشروع |
-| fastlane | CI/CD | TestFlight من GitHub Actions |
 
-**من نظام Apple بدل مكتبات:** Swift Charts (المعدل)، WidgetKit، ActivityKit، App Intents، PDFKit (جداول الاختبارات)، LocalAuthentication، Security.framework (Keychain)، BackgroundTasks، UserNotifications، EventKit، NaturalLanguage + Foundation Models (التلخيص على الجهاز)، Swift Testing.
+### أدوات البناء (خارج التطبيق)
 
-**ليش GRDB بدل SwiftData؟** نحتاج: (1) حزمة Persistence مستقلة تُختبر بدون تطبيق، (2) قراءة من الودجات وShare Extension عبر App Group بأمان، (3) Migrations صريحة، (4) Swift 6 strict concurrency بدون مشاكل `ModelContext`. GRDB يحقق الأربعة.
+| الأداة | الاستخدام |
+|---|---|
+| SwiftLint | CI: جودة + قواعد مخصصة (no_print، منع `Date()` في الميزات) |
+| SwiftFormat | CI: تنسيق |
+| XcodeGen | توليد مشروع Xcode من `project.yml` |
+| fastlane | CI/CD: TestFlight من GitHub Actions |
 
-## استبدالات من القائمة الأولية
+### مخططة للمراحل الجاية (تنضاف لما نوصل لها)
 
-- `danielgindi/Charts` انتقل إلى `ChartsOrg/Charts` (نفس المشروع).
-- `googleapis/google-api-objectivec-client-for-rest` اسمه الحالي `google/google-api-objectivec-client-for-rest`.
-- `apple/swift-log` و`SwiftGen` و`tuist` و`vsouza/awesome-ios` و`matteocrippa/awesome-swift`: فُحصت؛ tuist (MIT) بديل XcodeGen لو كبر المشروع، والقوائم المرجعية ممتازة لكن خارج الخمسين.
-- أُضيفت `twostraws/Vortex` و`airbnb/HorizonCalendar` و`pointfreeco/swift-clocks` و`pointfreeco/swift-custom-dump` و`kean/Pulse` و`apple/swift-http-types` لأنها أنسب من مرشّحين قدامى (مثل `markiv/SwiftUI-Shimmer` المتوقفة منذ 2024 بقيت كمرجع فقط).
-- مكتبات Haptics مستقلة (Haptica 2025، Haptico 2025) استُبعدت: `sensoryFeedback` في SwiftUI يغطيها.
+| الحزمة | الوحدة | متى |
+|---|---|---|
+| swift-async-algorithms | UnioSync, UnioAnnouncements | محرك الإعلانات (دمج مصادر Gmail/Classroom/SIS) |
+| swift-collections | UnioAnnouncements | إزالة التكرار في الخلاصة |
+| swift-clocks | UnioCore + الاختبارات | لما نحتاج اختبار مؤقتات حقيقية (حالياً FixedDateProvider يكفي) |
+| swift-snapshot-testing | اختبارات الميزات | أول تشغيل على macOS CI |
+| swift-custom-dump | كل الاختبارات | فروقات مقروءة عند الحاجة |

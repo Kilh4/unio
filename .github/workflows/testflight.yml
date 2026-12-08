@@ -1,0 +1,19 @@
+name: TestFlight
+on: workflow_dispatch
+
+jobs:
+  beta:
+    runs-on: macos-26
+    env:
+      UNIO_TEAM_ID: ${{ secrets.UNIO_TEAM_ID }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY: ${{ secrets.ASC_KEY_P8 }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: bundle install || gem install fastlane
+      - run: fastlane beta
