@@ -8,9 +8,28 @@ public struct SettingsView: View {
     @State private var confirmLogout = false
     private let onLogout: () async -> Void
     private let onSISLogin: () -> Void
+    private let google: GoogleAccountControls?
 
-    public init(model: SettingsModel, onSISLogin: @escaping () -> Void, onLogout: @escaping () async -> Void) {
+    /// Google connection controls. `nil` when no OAuth client ID is configured in this build.
+    public struct GoogleAccountControls {
+        public var isConnected: Bool
+        public var connect: () async -> String?
+        public var disconnect: () async -> Void
+        public init(isConnected: Bool, connect: @escaping () async -> String?, disconnect: @escaping () async -> Void) {
+            self.isConnected = isConnected
+            self.connect = connect
+            self.disconnect = disconnect
+        }
+    }
+
+    @State private var googleConnected = false
+    @State private var googleError: String?
+
+    public init(model: SettingsModel, google: GoogleAccountControls? = nil, onSISLogin: @escaping () -> Void,
+                onLogout: @escaping () async -> Void) {
         _model = State(initialValue: model)
+        _googleConnected = State(initialValue: google?.isConnected ?? false)
+        self.google = google
         self.onSISLogin = onSISLogin
         self.onLogout = onLogout
     }
@@ -33,6 +52,7 @@ public struct SettingsView: View {
             } header: { Text("الأمان", bundle: .module) }
 
             Section {
+                Toggle(isOn: $model.liveActivities) { Text("Live Activity للمحاضرة الجاية", bundle: .module) }
                 Stepper(value: $model.lectureReminderMinutes, in: 0...60, step: 5) {
                     Text("تنبيه قبل المحاضرة: \(model.lectureReminderMinutes) دقيقة", bundle: .module)
                 }
@@ -43,7 +63,25 @@ public struct SettingsView: View {
 
             Section {
                 Button(action: onSISLogin) { Label { Text("إعادة تسجيل دخول SIS", bundle: .module) } icon: { Image(systemSymbol: .arrowClockwise) } }
-                LabeledContent { Text("قريباً", bundle: .module) } label: { Text("Google (Classroom والإيميل)", bundle: .module) }
+                if let google {
+                    if googleConnected {
+                        Toggle(isOn: $model.googleGmail) { Label { Text("إعلانات الإيميل", bundle: .module) } icon: { Image(systemSymbol: .envelopeFill) } }
+                        Toggle(isOn: $model.googleClassroom) { Label { Text("Google Classroom", bundle: .module) } icon: { Image(systemSymbol: .studentdesk) } }
+                        Button(role: .destructive) {
+                            Task { await google.disconnect(); googleConnected = false }
+                        } label: { Text("فصل حساب قوقل", bundle: .module) }
+                    } else {
+                        Button {
+                            Task {
+                                googleError = await google.connect()
+                                googleConnected = googleError == nil
+                            }
+                        } label: { Label { Text("ربط حساب قوقل (قراءة فقط)", bundle: .module) } icon: { Image(systemSymbol: .link) } }
+                        if let googleError { Text(googleError).font(UnioFont.caption).foregroundStyle(UnioColor.danger) }
+                    }
+                } else {
+                    LabeledContent { Text("غير مفعّل في هذي النسخة", bundle: .module) } label: { Text("Google (Classroom والإيميل)", bundle: .module) }
+                }
                 Button(role: .destructive) { confirmLogout = true } label: {
                     Label { Text("تسجيل خروج ومسح كل البيانات", bundle: .module) } icon: { Image(systemSymbol: .trashFill) }
                 }

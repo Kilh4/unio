@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import SFSafeSymbols
 import UniformTypeIdentifiers
@@ -6,6 +7,7 @@ import UnioDomain
 import FeatureCourses
 import FeatureExams
 import FeatureGrades
+import FeatureInbox
 import FeatureOnboarding
 import FeatureSchedule
 import FeatureSettings
@@ -64,6 +66,7 @@ struct MainTabView: View {
     @Bindable var state: AppState
     let container: AppContainer
     @Environment(\.openURL) private var openURL
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var importing = false
     @State private var importIsConflict = false
     @State private var importMessage: String?
@@ -87,19 +90,15 @@ struct MainTabView: View {
             .tabItem { Label("الجدول", systemSymbol: .calendar) }
 
             NavigationStack {
-                ExamsView(model: ExamsViewModel(exams: container.examRepository, schedule: container.scheduleRepository,
-                                                clock: container.clock, calendar: container.calendar)) {
-                    importing = true
-                }
-                .navigationTitle("الاختبارات")
-                .toolbar {
-                    Menu {
-                        Button("جدول الاختبارات النهائية (PDF)") { importIsConflict = false; importing = true }
-                        Button("جدول التعارضات (PDF)") { importIsConflict = true; importing = true }
-                    } label: { Image(systemSymbol: .squareAndArrowDown) }
-                }
+                InboxView(model: InboxViewModel(announcements: container.announcementRepository,
+                                                assignments: container.assignmentRepository, clock: container.clock,
+                                                isGoogleConnected: state.isGoogleConnected,
+                                                refresh: { await state.refreshFeed(force: true) }),
+                          onConnectGoogle: { Task { _ = await state.connectGoogle(using: webAuthenticationSession) } })
             }
-            .tabItem { Label("الاختبارات", systemSymbol: .pencilAndListClipboard) }
+            .tabItem { Label("الإعلانات", systemSymbol: .bellFill) }
+            .badge(state.unreadCount)
+
 
             NavigationStack {
                 GradesView(model: GradesViewModel(transcript: container.transcriptRepository, schedule: container.scheduleRepository))
@@ -109,11 +108,29 @@ struct MainTabView: View {
 
             NavigationStack {
                 List {
+                    NavigationLink {
+                        ExamsView(model: ExamsViewModel(exams: container.examRepository, schedule: container.scheduleRepository,
+                                                        clock: container.clock, calendar: container.calendar)) {
+                            importing = true
+                        }
+                        .navigationTitle("الاختبارات")
+                        .toolbar {
+                            Menu {
+                                Button("جدول الاختبارات النهائية (PDF)") { importIsConflict = false; importing = true }
+                                Button("جدول التعارضات (PDF)") { importIsConflict = true; importing = true }
+                            } label: { Image(systemSymbol: .squareAndArrowDown) }
+                        }
+                    } label: { Label("الاختبارات", systemSymbol: .pencilAndListClipboard) }
                     NavigationLink { CoursesView(model: CoursesViewModel(schedule: container.scheduleRepository,
                                                                          attendance: container.attendanceRepository,
                                                                          clock: container.clock, calendar: container.calendar))
                         .navigationTitle("مقرراتي") } label: { Label("مقرراتي", systemSymbol: .booksVerticalFill) }
-                    NavigationLink { SettingsView(model: state.settings, onSISLogin: { state.showSISLogin = true },
+                    NavigationLink { SettingsView(model: state.settings,
+                                                  google: state.isGoogleAvailable ? .init(
+                                                      isConnected: state.isGoogleConnected,
+                                                      connect: { await state.connectGoogle(using: webAuthenticationSession) },
+                                                      disconnect: { await state.disconnectGoogle() }) : nil,
+                                                  onSISLogin: { state.showSISLogin = true },
                                                   onLogout: { await state.logout() }).navigationTitle("الإعدادات") }
                         label: { Label("الإعدادات", systemSymbol: .gearshapeFill) }
                 }

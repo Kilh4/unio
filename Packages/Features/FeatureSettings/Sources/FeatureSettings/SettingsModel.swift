@@ -14,6 +14,11 @@ public final class SettingsModel {
     public var onlineClassReminderMinutes: Int { didSet { defaults.set(onlineClassReminderMinutes, forKey: Keys.onlineLead) } }
     public var showHijri: Bool { didSet { defaults.set(showHijri, forKey: Keys.hijri) } }
     public var westernDigits: Bool { didSet { defaults.set(westernDigits, forKey: Keys.digits) } }
+    /// Which Google feeds to read once connected (both read-only).
+    public var googleGmail: Bool { didSet { defaults.set(googleGmail, forKey: Keys.gmail) } }
+    public var googleClassroom: Bool { didSet { defaults.set(googleClassroom, forKey: Keys.classroom) } }
+    /// Start a Live Activity automatically when a lecture is about to begin.
+    public var liveActivities: Bool { didSet { defaults.set(liveActivities, forKey: Keys.live) } }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -23,6 +28,9 @@ public final class SettingsModel {
         onlineClassReminderMinutes = defaults.object(forKey: Keys.onlineLead) as? Int ?? 10
         showHijri = defaults.bool(forKey: Keys.hijri)
         westernDigits = defaults.bool(forKey: Keys.digits)
+        googleGmail = defaults.object(forKey: Keys.gmail) as? Bool ?? true
+        googleClassroom = defaults.object(forKey: Keys.classroom) as? Bool ?? true
+        liveActivities = defaults.object(forKey: Keys.live) as? Bool ?? true
     }
 
     public enum Keys {
@@ -32,11 +40,13 @@ public final class SettingsModel {
         public static let onlineLead = "settings.onlineLead"
         public static let hijri = "settings.hijri"
         public static let digits = "settings.westernDigits"
+        public static let gmail = "settings.google.gmail"
+        public static let classroom = "settings.google.classroom"
+        public static let live = "settings.liveActivities"
     }
 
     /// Libraries shipped in the app (shown in About, with licences).
     public static let licenses: [(name: String, license: String)] = [
-        ("SwiftSoup", "MIT"), ("GRDB.swift", "MIT"), ("Factory", "MIT"), ("swift-async-algorithms", "Apache-2.0"),
-        ("swift-collections", "Apache-2.0"), ("SFSafeSymbols", "MIT"), ("Pow", "MIT"), ("swift-clocks", "MIT"),
+        ("SwiftSoup", "MIT"), ("GRDB.swift", "MIT"), ("SFSafeSymbols", "MIT"), ("Pow", "MIT"),
     ]
 }

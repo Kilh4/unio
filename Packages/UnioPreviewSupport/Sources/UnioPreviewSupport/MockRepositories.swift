@@ -53,3 +53,27 @@ public struct MockSyncService: SyncService {
     public init() {}
     public func refreshAll(force: Bool) async -> [UnioError] { [] }
 }
+
+public final class MockAnnouncementRepository: AnnouncementRepository, @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [Announcement]
+    public init(items: [Announcement] = SampleData.announcements(relativeTo: Date())) { self.items = items }
+    public func announcements() async -> [Announcement] { lock.withLock { items } }
+    public func announcementUpdates() -> AsyncStream<[Announcement]> {
+        let snapshot = lock.withLock { items }
+        return AsyncStream { $0.yield(snapshot); $0.finish() }
+    }
+    public func markRead(id: String) async throws {
+        lock.withLock { if let i = items.firstIndex(where: { $0.id == id }) { items[i].isRead = true } }
+    }
+}
+
+public struct MockAssignmentRepository: AssignmentRepository {
+    public var value: [Assignment]
+    public init(value: [Assignment] = SampleData.assignments(relativeTo: Date())) { self.value = value }
+    public func assignments() async -> [Assignment] { value }
+    public func assignmentUpdates() -> AsyncStream<[Assignment]> {
+        let v = value
+        return AsyncStream { $0.yield(v); $0.finish() }
+    }
+}

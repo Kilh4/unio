@@ -98,6 +98,20 @@ enum NotificationScheduler {
         }
     }
 
+    /// New important/urgent announcements from email or Classroom. Body is the on-device summary only.
+    static func notify(announcements: [Announcement]) async {
+        let center = UNUserNotificationCenter.current()
+        for item in announcements.prefix(5) {
+            let content = UNMutableNotificationContent()
+            content.title = item.courseCode.map { "\($0.rawValue): \(item.title)" } ?? item.title
+            content.body = item.summary ?? ""
+            content.threadIdentifier = "announcements"
+            content.interruptionLevel = item.priority == .urgent ? .timeSensitive : .active
+            content.sound = item.priority == .urgent ? .default : nil
+            try? await center.add(UNNotificationRequest(identifier: "ann-\(item.id)", content: content, trigger: nil))
+        }
+    }
+
     static func removeAll() {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()

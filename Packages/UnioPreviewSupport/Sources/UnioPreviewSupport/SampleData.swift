@@ -79,3 +79,31 @@ public enum SampleData {
         ]
     }
 }
+
+extension SampleData {
+    /// Fictional announcements for previews and tests (no real mail).
+    public static func announcements(relativeTo now: Date) -> [Announcement] {
+        [
+            Announcement(id: "s1", source: .email, sender: "شؤون الطلاب", title: "إنذار غياب ENGL201",
+                         body: "نسبة الغياب في المقرر بلغت 15%.", receivedAt: now.addingTimeInterval(-3600),
+                         courseCode: CourseCode("ENGL201"), category: .academicWarning, priority: .urgent,
+                         summary: "غيابك في ENGL201 وصل 15%."),
+            Announcement(id: "s2", source: .classroom, sender: "Physics 1", title: "محاضرة اليوم أونلاين",
+                         body: "رابط المحاضرة https://meet.google.com/abc-defg-hij", receivedAt: now.addingTimeInterval(-7200),
+                         courseCode: CourseCode("PHYS102"), category: .onlineClass, priority: .important,
+                         summary: "محاضرة PHYS102 اليوم عن بعد."),
+            Announcement(id: "s3", source: .email, sender: "عمادة القبول", title: "فتح التسجيل للفصل الثاني",
+                         body: "يبدأ التسجيل يوم الأحد.", receivedAt: now.addingTimeInterval(-86_400),
+                         category: .registration, priority: .important, summary: "التسجيل يبدأ الأحد.", isRead: true),
+        ]
+    }
+
+    public static func assignments(relativeTo now: Date) -> [Assignment] {
+        [
+            Assignment(id: "w1", courseCode: CourseCode("PHYS102"), title: "Lab report 3", dueDate: now.addingTimeInterval(86_400 * 2),
+                       state: .assigned, link: nil),
+            Assignment(id: "w2", courseCode: CourseCode("ENGL201"), title: "Essay draft", dueDate: now.addingTimeInterval(-86_400),
+                       state: .turnedIn, link: nil),
+        ]
+    }
+}

@@ -68,6 +68,10 @@ public struct HostAllowlist: Sendable {
     public init(hosts: Set<String>) { self.hosts = hosts }
 
     public static let sisOnly = HostAllowlist(hosts: ["sis.alasala.edu.sa"])
+    /// Google APIs only (used by a separate, cookie-less session).
+    public static let googleOnly = HostAllowlist(hosts: [
+        "gmail.googleapis.com", "classroom.googleapis.com", "oauth2.googleapis.com",
+    ])
     public static let sisAndGoogle = HostAllowlist(hosts: [
         "sis.alasala.edu.sa", "gmail.googleapis.com", "classroom.googleapis.com",
         "www.googleapis.com", "oauth2.googleapis.com", "accounts.google.com",

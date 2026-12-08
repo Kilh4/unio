@@ -1,6 +1,8 @@
 import Foundation
+import UnioAnnouncements
 import UnioCore
 import UnioDomain
+import UnioGoogle
 import UnioNetworking
 import UnioPersistence
 import UnioSecurity
@@ -23,12 +25,17 @@ final class AppContainer {
     let cookieStorage: HTTPCookieStorage
     let sis: any SISDataSource
     let sync: SyncEngine
+    /// Present only when this build has a Google OAuth client ID (Info.plist `UNIO_GOOGLE_CLIENT_ID`).
+    let googleAuth: GoogleAuthService?
+    let feedSync: FeedSyncEngine
 
     lazy var scheduleRepository: any ScheduleRepository = LocalScheduleRepository(database: database, now: { [clock = self.clock] in clock.now })
     lazy var transcriptRepository: any TranscriptRepository = LocalTranscriptRepository(database: database, now: { [clock = self.clock] in clock.now })
     lazy var studentRepository: any StudentRepository = LocalStudentRepository(database: database)
     lazy var examRepository: any ExamRepository = LocalExamRepository(database: database, now: { [clock = self.clock] in clock.now })
     lazy var attendanceRepository: any AttendanceRepository = LocalAttendanceRepository(database: database)
+    lazy var announcementRepository: any AnnouncementRepository = LocalAnnouncementRepository(database: database)
+    lazy var assignmentRepository: any AssignmentRepository = LocalAssignmentRepository(database: database)
 
     private static var cached: AppContainer?
 
@@ -59,9 +66,35 @@ final class AppContainer {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
+        // The SIS session never talks to anything but the SIS host.
         let http = PoliteHTTPClient(base: URLSessionHTTPClient(session: URLSession(configuration: configuration)),
-                                    allowlist: flags.googleIntegration ? .sisAndGoogle : .sisOnly)
+                                    allowlist: .sisOnly)
         let sis = SISWebDataSource(client: http)
+
+        // Google: a separate ephemeral session with no cookies and a Google-only allowlist.
+        var googleAuth: GoogleAuthService?
+        var sources: [any FeedSource] = []
+        if let config = GoogleOAuthConfig.fromBundle() {
+            let googleConfiguration = URLSessionConfiguration.ephemeral
+            googleConfiguration.httpCookieStorage = nil
+            googleConfiguration.urlCache = nil
+            googleConfiguration.timeoutIntervalForRequest = 30
+            let googleHTTP = PoliteHTTPClient(base: URLSessionHTTPClient(session: URLSession(configuration: googleConfiguration)),
+                                              allowlist: .googleOnly, limiter: RateLimiter(minimumInterval: .milliseconds(250)))
+            let auth = GoogleAuthService(config: config, http: googleHTTP, credentials: credentials, clock: clock)
+            googleAuth = auth
+            sources.append(GoogleFeedSource(auth: auth, api: GoogleAPIClient(http: googleHTTP, auth: auth), options: {
+                let defaults = UserDefaults.standard
+                return .init(gmail: defaults.object(forKey: "settings.google.gmail") as? Bool ?? true,
+                             classroom: defaults.object(forKey: "settings.google.classroom") as? Bool ?? true)
+            }))
+        }
+        let summarizer: any AnnouncementSummarizer = {
+            #if canImport(FoundationModels)
+            if #available(iOS 26.0, *), flags.onDeviceSummaries { return OnDeviceSummarizer() }
+            #endif
+            return ExtractiveSummarizer()
+        }()
 
         self.flags = flags
         self.clock = clock
@@ -73,6 +106,9 @@ final class AppContainer {
         self.cookieStorage = cookieStorage
         self.sis = sis
         self.sync = SyncEngine(remote: sis, database: database, now: { clock.now })
+        self.googleAuth = googleAuth
+        self.feedSync = FeedSyncEngine(sources: sources, database: database,
+                                       engine: AnnouncementEngine(summarizer: summarizer), now: { clock.now })
     }
 
     var hasSISSession: Bool { cookieVault.hasSession }
@@ -83,6 +119,7 @@ final class AppContainer {
     }
 
     func logout() async {
+        await googleAuth?.signOut()
         cookieStorage.cookies?.forEach(cookieStorage.deleteCookie)
         try? await SecureEraser(store: credentials, eraseData: { [database] in try await database.eraseAll() }).eraseEverything()
     }

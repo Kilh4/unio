@@ -18,6 +18,9 @@ enum BackgroundRefresh {
                 let report = await container.sync.sync()
                 if !report.changes.isEmpty { await NotificationScheduler.notify(changes: report.changes) }
                 if !report.refreshed.isEmpty { WidgetCenter.shared.reloadAllTimelines() }
+                let feed = await container.feedSync.sync()
+                let important = feed.newItems.filter { $0.priority >= .important }
+                if !important.isEmpty { await NotificationScheduler.notify(announcements: important) }
                 task.setTaskCompleted(success: report.errors.isEmpty)
             }
             task.expirationHandler = { work.cancel() }

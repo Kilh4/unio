@@ -1,8 +1,10 @@
+import AuthenticationServices
 import Foundation
 import Observation
 import SwiftUI
 import UnioCore
 import UnioDomain
+import UnioGoogle
 import UnioPDF
 import WidgetKit
 import FeatureSettings
@@ -18,6 +20,8 @@ final class AppState {
     var showSISLogin = false
     private var changeTask: Task<Void, Never>?
     private var lastForegroundSync: Date = .distantPast
+    private(set) var isGoogleConnected = false
+    private(set) var unreadCount = 0
 
     init() {
         do {
@@ -25,6 +29,7 @@ final class AppState {
             self.container = container
             phase = container.hasSISSession ? (settings.faceIDLock ? .locked : .ready) : .onboarding
             listenForChanges(container)
+            Task { await refreshGoogleState() }
         } catch {
             phase = .failed("تعذّر فتح قاعدة البيانات المحلية")
         }
@@ -57,6 +62,7 @@ final class AppState {
         lastForegroundSync = container.clock.now
         let report = await container.sync.sync(force: force)
         if report.errors.contains(.sessionExpired) { showSISLogin = true }
+        await refreshFeed(force: force)
         if !report.refreshed.isEmpty {
             WidgetCenter.shared.reloadAllTimelines()
             if let schedule = await container.scheduleRepository.schedule().value {
@@ -64,6 +70,55 @@ final class AppState {
                                                                      onlineLeadMinutes: settings.onlineClassReminderMinutes)
             }
         }
+    }
+
+    // MARK: Google (read-only)
+
+    var isGoogleAvailable: Bool { container?.googleAuth != nil }
+
+    func refreshGoogleState() async {
+        isGoogleConnected = await container?.googleAuth?.isSignedIn ?? false
+        unreadCount = (await container?.announcementRepository.announcements() ?? []).filter { !$0.isRead }.count
+    }
+
+    /// Runs the OAuth flow in an ephemeral browser session. Returns an Arabic error message, or nil on success.
+    func connectGoogle(using session: WebAuthenticationSession) async -> String? {
+        guard let auth = container?.googleAuth, let config = GoogleOAuthConfig.fromBundle() else {
+            return "ربط قوقل غير مفعّل في هذي النسخة"
+        }
+        do {
+            let url = await auth.beginAuthorization()
+            let callback = try await session.authenticate(using: url, callbackURLScheme: config.redirectScheme,
+                                                          preferredBrowserSession: .ephemeral)
+            try await auth.completeAuthorization(callback: callback)
+            await refreshGoogleState()
+            await refreshFeed(force: true)
+            return nil
+        } catch let error as GoogleAuthError {
+            switch error {
+            case .missingScopes: return "لازم توافق على كل صلاحيات القراءة عشان يشتغل الربط"
+            case .denied: return "انلغى الربط"
+            default: return "ما قدرنا نكمل الربط، جرّب مرة ثانية"
+            }
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            return "انلغى الربط"
+        } catch {
+            return "صار خطأ في الربط، تأكد من الإنترنت وجرّب مرة ثانية"
+        }
+    }
+
+    func disconnectGoogle() async {
+        await container?.googleAuth?.signOut()
+        await refreshGoogleState()
+    }
+
+    func refreshFeed(force: Bool) async {
+        guard let container, isGoogleConnected || force else { return }
+        let report = await container.feedSync.sync(force: force)
+        if !report.newItems.isEmpty {
+            await NotificationScheduler.notify(announcements: report.newItems.filter { $0.priority >= .important })
+        }
+        await refreshGoogleState()
     }
 
     func importExamPDF(_ data: Data, isConflictSchedule: Bool) async -> String {
