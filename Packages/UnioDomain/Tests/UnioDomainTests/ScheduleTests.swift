@@ -53,14 +53,14 @@ struct ScheduleTests {
     }
 
     @Test func sectionNumberFromSessionID() {
-        let section = Section(sessionID: "ENGL201202610006",
+        let section = CourseSection(sessionID: "ENGL201202610006",
                               course: Course(code: CourseCode("ENGL201"), title: "English", creditHours: 3), instructor: nil)
         #expect(section.sectionNumber == "6")
     }
 
     @Test func changeDetectionOnlyReportsRealDifferences() {
         let semester = Semester(id: 27, title: "First 2026")
-        let section = Section(sessionID: "ENGL2011", course: Course(code: CourseCode("ENGL201"), title: "E", creditHours: 3), instructor: nil)
+        let section = CourseSection(sessionID: "ENGL2011", course: Course(code: CourseCode("ENGL201"), title: "E", creditHours: 3), instructor: nil)
         let old = SemesterSchedule(semester: semester, sections: [section], meetings: [meeting("ENGL201", .sunday, "08.00", "09.15", room: "A101")])
         let same = SemesterSchedule(semester: semester, sections: [section], meetings: [meeting("ENGL201", .sunday, "08.00", "09.15", room: "A101")])
         let moved = SemesterSchedule(semester: semester, sections: [section], meetings: [meeting("ENGL201", .sunday, "08.00", "09.15", room: "B202")])

@@ -40,9 +40,10 @@ public struct SISLoginWebView: UIViewRepresentable {
         public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             guard !delivered, let url = webView.url, url.host == "sis.alasala.edu.sa", !url.path.hasPrefix("/login") else { return }
             delivered = true
-            webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-                let sis = cookies.filter { $0.domain.hasSuffix("sis.alasala.edu.sa") }
-                Task { @MainActor in self.onSession(sis) }
+            let store = webView.configuration.websiteDataStore.httpCookieStore
+            Task { @MainActor in
+                let sis = await store.allCookies().filter { $0.domain.hasSuffix("sis.alasala.edu.sa") }
+                self.onSession(sis)
             }
         }
     }

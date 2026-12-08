@@ -8,7 +8,7 @@ struct PersistenceTests {
 
     func schedule(room: String) -> SemesterSchedule {
         SemesterSchedule(semester: semester,
-                         sections: [Section(sessionID: "ENGL2011", course: Course(code: CourseCode("ENGL201"), title: "E", creditHours: 3), instructor: nil)],
+                         sections: [CourseSection(sessionID: "ENGL2011", course: Course(code: CourseCode("ENGL201"), title: "E", creditHours: 3), instructor: nil)],
                          meetings: [ClassMeeting(sessionID: "ENGL2011", courseCode: CourseCode("ENGL201"), weekday: .sunday,
                                                  start: TimeOfDay(hour: 8, minute: 0), end: TimeOfDay(hour: 9, minute: 15),
                                                  room: room, instructor: nil)])

@@ -19,7 +19,7 @@ final class FakeSIS: SISDataSource, @unchecked Sendable {
     func fetchSchedule(semester: Semester) async throws -> Partial<SemesterSchedule> {
         try bump()
         try await Task.sleep(for: .milliseconds(20))
-        let section = Section(sessionID: "ENGL2011", course: Course(code: CourseCode("ENGL201"), title: "E", creditHours: 3), instructor: nil)
+        let section = CourseSection(sessionID: "ENGL2011", course: Course(code: CourseCode("ENGL201"), title: "E", creditHours: 3), instructor: nil)
         let meeting = ClassMeeting(sessionID: "ENGL2011", courseCode: CourseCode("ENGL201"), weekday: .sunday,
                                    start: TimeOfDay(hour: 8, minute: 0), end: TimeOfDay(hour: 9, minute: 0),
                                    room: lock.withLock { room }, instructor: nil)

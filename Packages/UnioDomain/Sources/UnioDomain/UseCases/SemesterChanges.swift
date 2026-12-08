@@ -2,8 +2,8 @@ import Foundation
 
 /// A real difference between two syncs; drives local notifications (never notify on a no-op refresh).
 public enum SemesterChange: Hashable, Sendable {
-    case sectionAdded(Section)
-    case sectionRemoved(Section)
+    case sectionAdded(CourseSection)
+    case sectionRemoved(CourseSection)
     case roomChanged(course: CourseCode, weekday: Weekday, from: String?, to: String?)
     case timeChanged(course: CourseCode, weekday: Weekday, fromStart: TimeOfDay, toStart: TimeOfDay)
     case gradePosted(Grade)

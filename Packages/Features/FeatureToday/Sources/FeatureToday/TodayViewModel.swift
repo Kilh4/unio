@@ -32,7 +32,7 @@ public final class TodayViewModel {
     public private(set) var firstName: String?
     public private(set) var nextLecture: NextLectureFinder.Result?
     public private(set) var todaysMeetings: [ClassMeeting] = []
-    public private(set) var sections: [CourseCode: Section] = [:]
+    public private(set) var sections: [CourseCode: CourseSection] = [:]
     public private(set) var cumulativeGPA: Double?
     public private(set) var creditHours: Int = 0
     public private(set) var nextExam: Exam?

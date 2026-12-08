@@ -93,8 +93,8 @@ struct AmountDueIntent: AppIntent {
         guard let summary = await c.financeRepository.finance().value else {
             return .result(dialog: "ما عندي كشف حساب محفوظ للحين.")
         }
-        if summary.amountDue > 0 { return .result(dialog: "عليك \(summary.amountDue) ريال.") }
-        if summary.creditBalance > 0 { return .result(dialog: "لك رصيد \(summary.creditBalance) ريال.") }
+        if summary.amountDue > 0 { return .result(dialog: "عليك \(summary.amountDue.formatted()) ريال.") }
+        if summary.creditBalance > 0 { return .result(dialog: "لك رصيد \(summary.creditBalance.formatted()) ريال.") }
         return .result(dialog: "حسابك مسدّد.")
     }
 }

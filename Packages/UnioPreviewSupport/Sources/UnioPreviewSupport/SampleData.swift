@@ -10,12 +10,12 @@ public enum SampleData {
         Course(code: CourseCode(code), title: title, creditHours: hours)
     }
 
-    public static let sections: [Section] = [
-        Section(sessionID: "ENGL201202610006", course: course("ENGL201", "Academic Writing", 3), instructor: "Dr. Sara Ahmed"),
-        Section(sessionID: "MATH202202610012", course: course("MATH202", "Calculus III", 4), instructor: "Dr. Omar Khalid"),
-        Section(sessionID: "PHYS102202610008", course: course("PHYS102", "Physics II", 3), instructor: "Dr. Lina Yousef"),
-        Section(sessionID: "EE210202610003", course: course("EE210", "Circuits Lab", 1), instructor: "Eng. Nasser Ali"),
-        Section(sessionID: "CS201202610002", course: course("CS201", "Data Structures", 3), instructor: "Dr. Huda Saleh"),
+    public static let sections: [CourseSection] = [
+        CourseSection(sessionID: "ENGL201202610006", course: course("ENGL201", "Academic Writing", 3), instructor: "Dr. Sara Ahmed"),
+        CourseSection(sessionID: "MATH202202610012", course: course("MATH202", "Calculus III", 4), instructor: "Dr. Omar Khalid"),
+        CourseSection(sessionID: "PHYS102202610008", course: course("PHYS102", "Physics II", 3), instructor: "Dr. Lina Yousef"),
+        CourseSection(sessionID: "EE210202610003", course: course("EE210", "Circuits Lab", 1), instructor: "Eng. Nasser Ali"),
+        CourseSection(sessionID: "CS201202610002", course: course("CS201", "Data Structures", 3), instructor: "Dr. Huda Saleh"),
     ]
 
     static func meeting(_ code: String, _ day: Weekday, _ start: Int, _ startMin: Int, _ end: Int, _ endMin: Int,

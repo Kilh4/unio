@@ -7,7 +7,7 @@ import UnioDomain
 @Observable
 public final class CoursesViewModel {
     public struct Item: Identifiable, Sendable, Equatable {
-        public let section: Section
+        public let section: CourseSection
         public let meetings: [ClassMeeting]
         public var absencePercent: Double
         public var id: String { section.id }

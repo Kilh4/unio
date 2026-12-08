@@ -61,7 +61,7 @@ public struct Course: Hashable, Sendable, Codable {
 }
 
 /// A registered section of a course in a semester.
-public struct Section: Hashable, Sendable, Codable, Identifiable {
+public struct CourseSection: Hashable, Sendable, Codable, Identifiable {
     /// SIS "Session ID", e.g. `ENGL201202610006`.
     public let sessionID: String
     public let course: Course

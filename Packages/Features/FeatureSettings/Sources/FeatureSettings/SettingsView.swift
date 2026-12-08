@@ -6,16 +6,16 @@ import UnioDesignSystem
 public struct SettingsView: View {
     @State private var model: SettingsModel
     @State private var confirmLogout = false
-    private let onLogout: () async -> Void
+    private let onLogout: @MainActor () async -> Void
     private let onSISLogin: () -> Void
     private let google: GoogleAccountControls?
 
     /// Google connection controls. `nil` when no OAuth client ID is configured in this build.
     public struct GoogleAccountControls {
         public var isConnected: Bool
-        public var connect: () async -> String?
-        public var disconnect: () async -> Void
-        public init(isConnected: Bool, connect: @escaping () async -> String?, disconnect: @escaping () async -> Void) {
+        public var connect: @MainActor () async -> String?
+        public var disconnect: @MainActor () async -> Void
+        public init(isConnected: Bool, connect: @escaping @MainActor () async -> String?, disconnect: @escaping @MainActor () async -> Void) {
             self.isConnected = isConnected
             self.connect = connect
             self.disconnect = disconnect
@@ -26,7 +26,7 @@ public struct SettingsView: View {
     @State private var googleError: String?
 
     public init(model: SettingsModel, google: GoogleAccountControls? = nil, onSISLogin: @escaping () -> Void,
-                onLogout: @escaping () async -> Void) {
+                onLogout: @escaping @MainActor () async -> Void) {
         _model = State(initialValue: model)
         _googleConnected = State(initialValue: google?.isConnected ?? false)
         self.google = google

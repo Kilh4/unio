@@ -46,7 +46,7 @@ struct RootView: View {
 }
 
 struct LockView: View {
-    let unlock: () async -> Void
+    let unlock: @MainActor () async -> Void
 
     var body: some View {
         ZStack {
@@ -95,7 +95,7 @@ struct MainTabView: View {
                 InboxView(model: InboxViewModel(announcements: container.announcementRepository,
                                                 assignments: container.assignmentRepository, clock: container.clock,
                                                 isGoogleConnected: state.isGoogleConnected,
-                                                refresh: { await state.refreshFeed(force: true) }),
+                                                refresh: { [state] in await state.refreshFeed(force: true) }),
                           onConnectGoogle: { Task { _ = await state.connectGoogle(using: webAuthenticationSession) } })
             }
             .tabItem { Label("الإعلانات", systemSymbol: .bellFill) }

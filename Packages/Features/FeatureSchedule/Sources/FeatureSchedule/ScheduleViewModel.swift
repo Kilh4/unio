@@ -55,7 +55,7 @@ public final class ScheduleViewModel {
 
     public var clashes: [(ClassMeeting, ClassMeeting)] { ScheduleClashDetector.clashes(in: schedule?.meetings ?? []) }
 
-    public func section(for code: CourseCode) -> Section? { schedule?.section(for: code) }
+    public func section(for code: CourseCode) -> CourseSection? { schedule?.section(for: code) }
 
     /// Hour range for the week grid (rounded out to whole hours).
     public var gridHours: ClosedRange<Int> {

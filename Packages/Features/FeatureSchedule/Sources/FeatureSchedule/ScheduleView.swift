@@ -100,7 +100,7 @@ public struct ScheduleView: View {
 
 struct MeetingRow: View {
     let meeting: ClassMeeting
-    let section: UnioDomain.Section?
+    let section: CourseSection?
 
     var body: some View {
         HStack(alignment: .top, spacing: UnioSpacing.md) {

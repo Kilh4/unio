@@ -5,7 +5,7 @@ import UnioDomain
 import UnioLiveActivity
 
 /// Starts a Live Activity shortly before a lecture and ends it afterwards. Purely local (no push server).
-@MainActor
+/// Nonisolated on purpose: ActivityKit objects stay in this task instead of crossing actors.
 enum LiveActivityManager {
     /// Start window: lectures beginning within the next 30 minutes, or already in progress.
     static let leadTime: TimeInterval = 30 * 60

@@ -40,14 +40,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     /// "انضم الآن" straight from the notification opens Google Meet.
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard response.actionIdentifier == NotificationScheduler.joinAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let link = response.notification.request.content.userInfo["join"] as? String,
               let url = URL(string: link) else { return }
-        await UIApplication.shared.open(url)
+        await MainActor.run { UIApplication.shared.open(url) }
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions { [.banner, .sound] }
 }
 

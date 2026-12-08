@@ -10,11 +10,11 @@ public enum SISMapper {
             instructors[CourseCode(meeting.code)] = meeting.instructor
         }
 
-        let sections: [Section] = dto.listings.compactMap { listing in
+        let sections: [CourseSection] = dto.listings.compactMap { listing in
             let code = CourseCode(listing.code)
             guard !code.rawValue.isEmpty else { warnings.append("listing without course code"); return nil }
             let credits = Int(listing.creditHours) ?? 0
-            return Section(sessionID: listing.sessionID.replacingOccurrences(of: ".", with: ""),
+            return CourseSection(sessionID: listing.sessionID.replacingOccurrences(of: ".", with: ""),
                            course: Course(code: code, title: listing.title, creditHours: credits),
                            instructor: instructors[code])
         }

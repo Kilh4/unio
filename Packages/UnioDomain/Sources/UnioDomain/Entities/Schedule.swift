@@ -85,10 +85,10 @@ public struct ClassMeeting: Hashable, Sendable, Codable, Identifiable {
 /// The student's registered schedule for one semester.
 public struct SemesterSchedule: Hashable, Sendable, Codable {
     public let semester: Semester
-    public let sections: [Section]
+    public let sections: [CourseSection]
     public let meetings: [ClassMeeting]
 
-    public init(semester: Semester, sections: [Section], meetings: [ClassMeeting]) {
+    public init(semester: Semester, sections: [CourseSection], meetings: [ClassMeeting]) {
         self.semester = semester
         self.sections = sections
         self.meetings = meetings.sorted { ($0.weekday, $0.start) < ($1.weekday, $1.start) }
@@ -96,5 +96,5 @@ public struct SemesterSchedule: Hashable, Sendable, Codable {
 
     public var totalCreditHours: Int { sections.reduce(0) { $0 + $1.course.creditHours } }
 
-    public func section(for code: CourseCode) -> Section? { sections.first { $0.course.code == code } }
+    public func section(for code: CourseCode) -> CourseSection? { sections.first { $0.course.code == code } }
 }
