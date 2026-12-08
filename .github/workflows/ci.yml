@@ -44,7 +44,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update && apt-get install -y libsqlite3-dev
-      - run: swift test --package-path ${{ matrix.package }}
+      - run: |
+          if [ -d "${{ matrix.package }}/Tests" ]; then swift test --package-path "${{ matrix.package }}"
+          else swift build --package-path "${{ matrix.package }}"; fi
 
   architecture:
     runs-on: ubuntu-latest
