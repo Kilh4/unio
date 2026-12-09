@@ -61,10 +61,12 @@ public final class HubViewModel {
     }
 
     public func verifyCode() async {
-        let digits = code.filter(\.isNumber)
-        guard digits.count >= 6 else { message = "الرمز 6 أرقام"; return }
+        // Either the 6-digit code or the whole sign-in link copied from the email.
+        let isLink = code.contains("http")
+        let value = isLink ? code.trimmingCharacters(in: .whitespacesAndNewlines) : code.filter(\.isNumber)
+        guard isLink || value.count >= 6 else { message = "الصق الرمز أو رابط الدخول من الإيميل"; return }
         await run {
-            try await self.hub.verifyEmailCode(email: self.email.trimmingCharacters(in: .whitespaces), code: digits)
+            try await self.hub.verifyEmailCode(email: self.email.trimmingCharacters(in: .whitespaces), code: value)
             await self.didSignIn()
         }
     }
@@ -215,7 +217,7 @@ public final class HubViewModel {
         case .recording: "محاضرة مسجلة"
         case .link: "رابط"
         case .book: "كتاب"
-        case .pastWork: "نماذج سابقة"
+        case .pastWork: "أولدات"
         case .reference: "مرجع"
         case .note: "ملاحظة"
         }

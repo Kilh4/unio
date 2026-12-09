@@ -51,6 +51,11 @@ public struct HubView: View {
                     request.requestedScopes = [.fullName]
                     request.nonce = Self.sha256(nonce)
                 } onCompletion: { result in
+                    if case .failure(let error) = result,
+                       (error as? ASAuthorizationError)?.code != .canceled {
+                        model.message = "الدخول بأبل يحتاج نسخة موقّعة بحساب مطوّر. استخدم رمز الإيميل تحت."
+                        return
+                    }
                     guard case .success(let auth) = result,
                           let credential = auth.credential as? ASAuthorizationAppleIDCredential,
                           let tokenData = credential.identityToken, let token = String(data: tokenData, encoding: .utf8) else { return }
@@ -66,8 +71,11 @@ public struct HubView: View {
                         .textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                         .textFieldStyle(.roundedBorder)
                     if model.phase == .awaitingCode {
-                        TextField("الرمز (6 أرقام)", text: $model.code)
-                            .textContentType(.oneTimeCode).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                        TextField("الرمز أو رابط الدخول من الإيميل", text: $model.code)
+                            .textContentType(.oneTimeCode).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .textFieldStyle(.roundedBorder)
+                        Text("إذا وصلك رابط بدل الرمز: اضغط عليه ضغطة طويلة، انسخه، والصقه هنا (لا تفتحه).")
+                            .font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
                         Button("تأكيد") { Task { await model.verifyCode() } }.buttonStyle(.borderedProminent)
                     } else {
                         Button("أرسل الرمز") { Task { await model.sendCode() } }.buttonStyle(.borderedProminent)

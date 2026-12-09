@@ -57,6 +57,9 @@ jobs:
   ios:
     name: iOS build + lint
     runs-on: macos-26
+    env:
+      # Optional: Google OAuth iOS client ID (Settings > Secrets > Actions). Without it, Google stays hidden in the app.
+      UNIO_GOOGLE_CLIENT_ID: ${{ secrets.UNIO_GOOGLE_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
       - name: Tools
@@ -68,11 +71,15 @@ jobs:
           xcodebuild -version
           xcodebuild -project Unio.xcodeproj -scheme Unio -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/Unio.xcarchive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet archive
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            UNIO_GOOGLE_CLIENT_ID="$UNIO_GOOGLE_CLIENT_ID" -quiet archive
       - name: Package Unio.ipa (unsigned, for Sideloadly)
         run: |
           mkdir -p build/Payload
           cp -R build/Unio.xcarchive/Products/Applications/Unio.app build/Payload/
+          # Guard against letterboxing: the app must declare a launch screen.
+          plutil -extract UILaunchScreen json -o - build/Payload/Unio.app/Info.plist
+          if [ -n "$UNIO_GOOGLE_CLIENT_ID" ]; then echo "Google client ID: included"; else echo "::warning::UNIO_GOOGLE_CLIENT_ID secret not set; Google features hidden"; fi
           cd build && zip -qry Unio.ipa Payload && ls -lh Unio.ipa
       - uses: actions/upload-artifact@v4
         with:

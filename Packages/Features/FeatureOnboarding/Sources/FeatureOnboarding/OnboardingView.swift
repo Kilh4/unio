@@ -40,6 +40,7 @@ public struct OnboardingView: View {
                     case .sisLogin:
                         VStack(spacing: UnioSpacing.sm) {
                             Text("سجّل دخولك في صفحة الجامعة", bundle: .module).font(UnioFont.title).foregroundStyle(.white)
+                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             if let error = model.loginError {
                                 Text(error).font(UnioFont.caption).foregroundStyle(.white).padding(8)
                                     .background(.red.opacity(0.4), in: Capsule())
@@ -49,7 +50,8 @@ public struct OnboardingView: View {
                                 onCookies(cookies)
                                 model.loginFinished(cookieNames: cookies.map(\.name))
                             }
-                            .clipShape(RoundedRectangle(cornerRadius: UnioRadius.lg, style: .continuous))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: UnioRadius.md, style: .continuous))
                             #endif
                         }
                     case .permissions:
@@ -60,9 +62,9 @@ public struct OnboardingView: View {
                     }
                 }
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
-                .padding(.horizontal, UnioSpacing.lg)
+                .padding(.horizontal, model.step == .sisLogin ? UnioSpacing.xs : UnioSpacing.lg)
 
-                Spacer(minLength: 0)
+                if model.step != .sisLogin { Spacer(minLength: 0) }
                 if model.step != .sisLogin { primaryButton }
             }
             .padding(.vertical, UnioSpacing.lg)
@@ -97,7 +99,9 @@ public struct OnboardingView: View {
             Image(systemSymbol: symbol).font(.system(size: 64, weight: .semibold)).foregroundStyle(.white)
                 .symbolEffect(.bounce, value: model.step)
             Text(title, bundle: .module).font(UnioFont.hero).multilineTextAlignment(.center)
+                .minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
             Text(text, bundle: .module).font(UnioFont.body).multilineTextAlignment(.center).opacity(0.9)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.white)
         .frame(maxHeight: .infinity)

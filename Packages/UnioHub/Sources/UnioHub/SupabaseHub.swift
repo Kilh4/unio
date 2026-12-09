@@ -60,9 +60,27 @@ public actor SupabaseHub: HubService {
         _ = try await call(.post, "auth/v1/otp", json: OTPRequest(email: email), authorized: false)
     }
 
+    /// Accepts either the 6-digit code or the sign-in link copied from the email
+    /// (works with Supabase's default email templates, which only contain a link).
     public func verifyEmailCode(email: String, code: String) async throws {
-        let response = try await call(.post, "auth/v1/verify", json: ["type": "email", "email": email, "token": code], authorized: false)
+        let body: [String: String]
+        if let link = Self.emailLinkToken(code) {
+            body = ["type": link.type, "token_hash": link.tokenHash]
+        } else {
+            body = ["type": "email", "email": email, "token": code]
+        }
+        let response = try await call(.post, "auth/v1/verify", json: body, authorized: false)
         try store(response)
+    }
+
+    /// `https://<project>.supabase.co/auth/v1/verify?token=<hash>&type=magiclink|signup&redirect_to=…`
+    static func emailLinkToken(_ text: String) -> (tokenHash: String, type: String)? {
+        guard let start = text.range(of: "http") else { return nil }
+        let raw = String(text[start.lowerBound...]).split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
+        guard let items = URLComponents(string: raw)?.queryItems,
+              let token = items.first(where: { $0.name == "token" })?.value, !token.isEmpty else { return nil }
+        let type = items.first(where: { $0.name == "type" })?.value ?? "magiclink"
+        return (token, ["signup", "magiclink", "recovery", "invite", "email_change", "email"].contains(type) ? type : "magiclink")
     }
 
     public func signInWithApple(idToken: String, nonce: String) async throws {

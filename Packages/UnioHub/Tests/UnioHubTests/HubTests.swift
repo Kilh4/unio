@@ -109,3 +109,13 @@ import UnioSecurity
         #expect(SupabaseHub.sanitize("../../etc") == "_.._.._etc")
     }
 }
+
+@Suite struct EmailLinkTests {
+    @Test func parsesSupabaseLink() {
+        let link = "https://abc.supabase.co/auth/v1/verify?token=pkce_123abc&type=signup&redirect_to=http://localhost:3000"
+        let parsed = SupabaseHub.emailLinkToken("  \(link)\n")
+        #expect(parsed?.tokenHash == "pkce_123abc")
+        #expect(parsed?.type == "signup")
+        #expect(SupabaseHub.emailLinkToken("123456") == nil)
+    }
+}
