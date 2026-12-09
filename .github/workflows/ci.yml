@@ -113,6 +113,25 @@ jobs:
             gh release create latest --title "Unio (latest build)" --notes "$notes" --prerelease --target "$GITHUB_SHA"
           fi
           gh release upload latest Unio.ipa --clobber
+      # Once this repository is private, its release links need a GitHub login. To keep a public download,
+      # create a public <owner>/unio-releases repository (with a README) and save a fine-grained token with
+      # "Contents: read and write" on it as the RELEASES_TOKEN secret. Then the link is
+      # https://github.com/<owner>/unio-releases/releases/download/latest/Unio.ipa (only the app, no source).
+      - name: Publish Unio.ipa to the public releases repository
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_REPO: ${{ github.repository_owner }}/unio-releases
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN not set; skipping"; exit 0; fi
+          cd build
+          notes="Unsigned build of ${GITHUB_SHA::7}. Install with Sideloadly (Windows) or an on-device signer."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --notes "$notes"
+          else
+            gh release create latest --title "Unio (latest build)" --notes "$notes" --prerelease
+          fi
+          gh release upload latest Unio.ipa --clobber
       - name: Lint (report only)
         if: always()
         continue-on-error: true
