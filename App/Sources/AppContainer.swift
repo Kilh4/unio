@@ -182,7 +182,7 @@ final class AppContainer {
     static let sisURL = URL(string: "https://sis.alasala.edu.sa")!
 
     /// The university chosen at onboarding (stored by `SettingsModel`). Safe to read from any thread.
-    static var currentUniversity: University {
+    nonisolated static var currentUniversity: University {
         UniversityCatalog.university(id: UserDefaults.standard.string(forKey: University.storageKey))
     }
 
