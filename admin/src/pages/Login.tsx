@@ -15,7 +15,11 @@ export function Login() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase() });
+    // The email carries both a 6-digit code and a link; the link brings the user back to this page signed in.
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+    });
     setBusy(false);
     if (error) setError("ما قدرنا نرسل الرمز. تأكد من البريد وحاول بعد دقيقة.");
     else setStep("code");
@@ -44,7 +48,7 @@ export function Login() {
           </form>
         ) : (
           <form onSubmit={verify}>
-            <p>أرسلنا رمز من ٦ أرقام إلى <strong dir="ltr">{email}</strong></p>
+            <p>أرسلنا إلى <strong dir="ltr">{email}</strong> رمز من ٦ أرقام. اكتبه هنا، أو اضغط رابط الدخول في الإيميل.</p>
             <Field label="رمز الدخول">
               <input inputMode="numeric" autoComplete="one-time-code" required autoFocus value={code}
                 onChange={(e) => setCode(e.target.value)} dir="ltr" maxLength={10} />
