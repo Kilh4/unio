@@ -1,7 +1,11 @@
 name: CI
 on:
-  push: { branches: [main] }
+  # The web dashboard and Supabase backend have their own workflow (dashboard.yml); skip the iOS build for them.
+  push:
+    branches: [main]
+    paths-ignore: ["admin/**", "supabase/**", "docs/admin/**", ".github/workflows/dashboard.yml"]
   pull_request:
+    paths-ignore: ["admin/**", "supabase/**", "docs/admin/**", ".github/workflows/dashboard.yml"]
   workflow_dispatch:
 
 # One run per branch at a time: a new push cancels the old run (saves macOS minutes).

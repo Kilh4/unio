@@ -19,3 +19,12 @@ Identity is Supabase Auth only. SIS credentials and cookies never touch this bac
 ## Big recordings
 Storage on the free plan is 1 GB total and 50 MB per file, so lecture recordings are shared as links
 (YouTube unlisted / Google Drive / Classroom), stored as `kind = 'recording'` with a `url`.
+
+## Administration and review committee (migrations 11–12)
+Staff roles (`admin`, `reviewer`, `lecturer`), the upload review flow, moderation RPCs, announcements, an audit log
+and an email outbox. Student uploads now start as `pending`, go through the `review-worker` edge function, and only
+`approved` items are visible to other students. The web dashboard in `admin/` is the UI for all of it; see
+`admin/README.md` for setup (first admin, secrets, schedule).
+
+Staff belong to one university and only see that university's data. Policy tests for this live in
+`supabase/tests/review_committee_test.sql` and run with the rest through `scripts/test-rls.sh`.

@@ -80,8 +80,10 @@ begin
   if n <> 1 then failures := array_append(failures, 'uploader cannot rename their own item'::text); end if;
   perform pg_temp.as_admin();
 
-  -- Reports still count and auto-hide through the trigger.
-  update public.resources set is_hidden = false, reports_count = 0 where id = res;
+  -- Reports still count and auto-hide through the trigger. Only approved uploads are visible to other
+  -- students (migration 11), so the review committee approves this one first.
+  perform set_config('request.jwt.claims', '{}', true);
+  update public.resources set is_hidden = false, reports_count = 0, review_status = 'approved' where id = res;
   perform pg_temp.as_user(a);
   begin
     insert into public.reports(resource_id) values (res);
