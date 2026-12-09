@@ -41,7 +41,7 @@
    وحط هذي الأسرار في Edge Functions → Secrets:
    | السر | مطلوب؟ | الوصف |
    |---|---|---|
-   | `WORKER_SECRET` | نعم | نص عشوائي طويل، نفس القيمة اللي في Vault |
+   | `WORKER_SECRET` | لا | اختياري؛ الدالة تقارن بسر `review_worker_secret` في Vault |
    | `ANTHROPIC_API_KEY` | للفحص التلقائي | بدونه كل الملفات تروح للجنة مباشرة |
    | `CHECK_MODEL` | لا | الافتراضي `claude-opus-5-5` |
    | `RESEND_API_KEY`, `EMAIL_FROM` | للإيميلات | من [resend.com](https://resend.com)؛ بدونها الإيميلات تنتظر في السجل |

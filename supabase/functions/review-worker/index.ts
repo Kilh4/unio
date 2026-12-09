@@ -4,7 +4,8 @@
 // by a signed-in reviewer or admin (Authorization: Bearer <user token>).
 //
 // Environment (Supabase → Edge Functions → Secrets):
-//   WORKER_SECRET       shared secret used by the cron job (required)
+//   WORKER_SECRET       optional; by default the cron header is checked against the Vault
+//                       secret review_worker_secret (public.worker_secret_ok)
 //   ANTHROPIC_API_KEY   enables the content check; without it every upload goes to the committee
 //   CHECK_MODEL         optional, defaults to claude-opus-5-5
 //   RESEND_API_KEY      enables email; without it emails stay queued
@@ -52,8 +53,14 @@ function json(body: unknown, status = 200) {
 
 /** Allows the cron secret, or a signed-in admin/reviewer. */
 async function isAllowed(req: Request): Promise<boolean> {
-  const secret = env("WORKER_SECRET");
-  if (secret && req.headers.get("x-worker-secret") === secret) return true;
+  const given = req.headers.get("x-worker-secret");
+  if (given) {
+    const secret = env("WORKER_SECRET");
+    if (secret) return given === secret;
+    const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+    const { data } = await admin.rpc("worker_secret_ok", { p_secret: given });
+    return data === true;
+  }
   const auth = req.headers.get("Authorization");
   if (!auth?.startsWith("Bearer ")) return false;
   const asUser = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {

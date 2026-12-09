@@ -3,9 +3,35 @@
 --
 -- Needs two Vault secrets (created once, not stored in git):
 --   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/review-worker', 'review_worker_url');
---   select vault.create_secret('<same value as the WORKER_SECRET edge function secret>', 'review_worker_secret');
+--   select vault.create_secret(encode(gen_random_bytes(32), 'hex'), 'review_worker_secret');
+-- The edge function checks the header with public.worker_secret_ok(), so the secret lives only in Vault.
+-- (Setting a WORKER_SECRET edge function secret with the same value also works.)
 --
 -- pg_cron and pg_net only exist on Supabase; on a plain Postgres (local tests) this migration does nothing.
+create or replace function public.worker_secret_ok(p_secret text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_expected text;
+begin
+  if p_secret is null or length(p_secret) < 32 then
+    return false;
+  end if;
+  if not exists (select 1 from pg_namespace where nspname = 'vault') then
+    return false;
+  end if;
+  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1'
+    into v_expected using 'review_worker_secret';
+  return v_expected is not null and v_expected = p_secret;
+end;
+$$;
+revoke execute on function public.worker_secret_ok(text) from public, anon, authenticated;
+grant execute on function public.worker_secret_ok(text) to service_role;
+
 do $migration$
 begin
   if not exists (select 1 from pg_available_extensions where name = 'pg_cron')
