@@ -1,0 +1,70 @@
+# Product requirements and status
+
+What the product owner asked for, in their words where useful, and where each item stands.
+Keep this file current: when you finish or start an item, update its status in the same PR.
+
+Status: ✅ done · 🚧 in progress · 📋 planned · ⛔ blocked
+
+## Student portal (SIS) data
+
+| Request | Status | Notes |
+|---|---|---|
+| Schedule (daily/weekly), rooms, next lecture with countdown, join button for online classes | ✅ | `FeatureToday`, `FeatureSchedule` |
+| Grades, GPA chart, "what if" calculator, target GPA, academic warning alert | ✅ | `FeatureGrades`, 4.00 scale |
+| Final exam timetable from PDF, clash detection and alternatives | ✅ | `UnioPDF`, `FeatureExams` |
+| Attendance: one-tap logging, 15% warning and 25% deprivation alerts | ✅ | SIS has no attendance page |
+| Finance statement and balance | ✅ | `FeatureFinance` |
+| Native login screen instead of the university website («وش هذا الخياس يدخلني موقع ال sis») | ✅ | `SISLoginForm`; password only to the SIS host, Keychain only if «تذكرني» |
+| Connect to everything at the university, nothing missing | 🚧 | Gmail + Classroom done; more portals per university (see below) |
+
+## Communication
+
+| Request | Status | Notes |
+|---|---|---|
+| University email and Google Classroom, read-only, ranked by importance | ✅ | needs a Google OAuth client ID in CI |
+| Very strong notification system, integrated on iPhone and iPad | 🚧 | local notifications today; see "Notifications" in ARCHITECTURE |
+| Live Activities and Siri shortcuts | ✅ | iPhone |
+
+## Shared, crowd-sourced features (Supabase)
+
+| Request | Status | Notes |
+|---|---|---|
+| Open each course and find past exams («أولدات») and a big library that any student or lecturer can add to | ✅ | olds, books, references, recordings, files, links |
+| A page for each course's groups | ✅ | group links inside each course library |
+| Lecturer directory: phone, email, office, office hours | ✅ | `LecturersView` |
+| Lecturer ratings on three points: الشرح، الدرجات، الأسلوب | ✅ | anonymous, one rating per student |
+| Community where any student can share information | ✅ | anonymous posts, 3 reports hide |
+| «حراج الجامعة»: sell used items (books, tools, lab coats…) | ✅ | no payments in the app |
+
+## Experience
+
+| Request | Status | Notes |
+|---|---|---|
+| Full-screen UI (no letterboxing) | ✅ | launch screen fix |
+| Entry animation, motion, customisable themes | ✅ | 6 themes, Reduce Motion respected |
+| In-app PDF viewer | ✅ | Quick Look |
+| iPad support | ✅ | improvements planned (sidebar layout) |
+| Apple Watch: next lecture, today's schedule | 📋 | free signing has no App Group, so WatchConnectivity |
+| Keep improving the interface (Apple HIG style) | 🚧 | |
+
+## Scale and reach
+
+| Request | Status | Notes |
+|---|---|---|
+| Work for every university, free for students | 🚧 | university picker; shared features for any campus; portal sync per adapter |
+| Handle 100,000 people at the same time | 🚧 | see [SCALING.md](SCALING.md) |
+| A plan to earn money while staying free for students | 🚧 | business plan written separately |
+| High security, tested against the most important global standards | 🚧 | security testing done separately |
+
+## Business
+
+| Request | Status | Notes |
+|---|---|---|
+| Paid subscription | ⛔ | needs a paid Apple Developer account and App Store distribution |
+
+## Engineering
+
+| Request | Status | Notes |
+|---|---|---|
+| Strong, readable code that any developer can extend | ✅ | CONTRIBUTING.md, ADRs, tests on Linux |
+| Batch fixes; don't push one fix at a time | ✅ | team practice |
