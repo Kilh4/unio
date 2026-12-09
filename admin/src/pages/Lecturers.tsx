@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LecturerForm } from "../components/LecturerForm";
 import { Card, Empty, ErrorNote, Loading, Page } from "../components/ui";
+import { useSession } from "../lib/session";
 import { rpc, supabase } from "../lib/supabase";
 import type { Lecturer } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
@@ -10,10 +11,13 @@ interface Summary { lecturer_id: string; ratings: number; explanation: number; g
 export function Lecturers() {
   const [editing, setEditing] = useState<Lecturer | "new" | null>(null);
   const [search, setSearch] = useState("");
+  const { me } = useSession();
+  const university = me!.university_id;
   const { data, error, loading, reload } = useAsync(async () => {
     const [{ data: lecturers, error }, summaries] = await Promise.all([
-      supabase.from("lecturers").select("id, name, department, email, phone, office, office_hours").order("name"),
-      rpc<Summary[]>("lecturer_summaries"),
+      supabase.from("lecturers").select("id, name, department, email, phone, office, office_hours")
+        .eq("university_id", university).order("name"),
+      rpc<Summary[]>("university_lecturer_summaries", { p_university: university }),
     ]);
     if (error) throw error;
     const byId = new Map(summaries.map((s) => [s.lecturer_id, s]));

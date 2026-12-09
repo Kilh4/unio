@@ -1,4 +1,4 @@
--- Tests for migration 08 (staff roles, upload review, moderation). Runs inside one transaction that is rolled back.
+-- Tests for migration 11 (staff roles, upload review, moderation). Run by scripts/test-rls.sh inside one transaction that is rolled back.
 begin;
 
 create function pg_temp.act_as(p_user uuid, p_email text) returns void language sql as $$
@@ -11,7 +11,7 @@ create function pg_temp.act_as_server() returns void language sql as $$
          set_config('request.jwt.claims', '{"role":"service_role"}', true);
 $$;
 create function pg_temp.reset() returns void language sql as $$
-  select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true);
+  select set_config('role', 'postgres', true), set_config('request.jwt.claims', '{}', true);
 $$;
 create function pg_temp.check(p_ok boolean, p_what text) returns void language plpgsql as $$
 begin
@@ -40,7 +40,7 @@ select pg_temp.reset();
 -- A student opens a library and uploads: the upload starts as pending and is hidden from other students.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b', 'student@uni.test');
 select pg_temp.check((select count(*) from public.whoami()) = 0, 'student has no staff role');
-create temp table lib as select * from public.open_course_space('CS101', 'Intro');
+create temp table lib as select * from public.open_university_course_space('alasala', 'CS101', 'Intro');
 grant select on lib to authenticated, service_role;
 insert into public.resources(id, space_id, kind, title, storage_path, review_status, check_verdict)
 values ('10000000-0000-0000-0000-000000000001', (select id from lib), 'past_work', 'Midterm 2025', 'x/y.pdf', 'approved', 'accept');
@@ -68,7 +68,7 @@ end $$;
 select pg_temp.reset();
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c', 'other@uni.test');
-select public.open_course_space('CS101', 'Intro');
+select public.open_university_course_space('alasala', 'CS101', 'Intro');
 select pg_temp.check((select count(*) from public.resources) = 0, 'another student does not see the pending upload');
 do $$ begin
   perform public.record_auto_check('10000000-0000-0000-0000-000000000001', 'accept', 0.99, 'looks fine');
@@ -119,12 +119,12 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000c', 'other@uni.test');
 select pg_temp.check((select count(*) from public.resources) = 1, 'approved upload is visible to other students');
 select pg_temp.reset();
 
--- Editing the file of an approved upload sends it back to review.
+-- Editing the title or description of an approved upload sends it back to review.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b', 'student@uni.test');
-update public.resources set storage_path = 'x/z.pdf' where id = '10000000-0000-0000-0000-000000000001';
+update public.resources set title = 'Midterm 2025 (all pages)' where id = '10000000-0000-0000-0000-000000000001';
 select pg_temp.reset();
 select pg_temp.check((select review_status from public.resources where id = '10000000-0000-0000-0000-000000000001') = 'pending',
-                     'changed file is re-reviewed');
+                     'edited upload is re-reviewed');
 
 -- Confident automatic decisions are applied directly.
 insert into public.resources(id, space_id, kind, title, url, uploaded_by) values
@@ -178,5 +178,31 @@ exception when others then
 end $$;
 select pg_temp.reset();
 select pg_temp.check((select count(*) from public.audit_log) >= 6, 'admin actions are audited');
+
+-- Admins only see their own university.
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000f1', 'admin@ksu.test');
+insert into public.staff(user_id, role, university_id) values ('00000000-0000-0000-0000-0000000000f1', 'admin', 'ksu');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000f1', 'admin@ksu.test');
+select pg_temp.check((select count(*) from public.admin_libraries()) = 0, 'another university sees no Al-Asala libraries');
+select pg_temp.check((select count(*) from public.admin_posts()) = 0, 'another university sees no Al-Asala posts');
+select pg_temp.check((select count(*) from public.resources) = 0, 'another university admin cannot read Al-Asala uploads');
+do $$ begin
+  perform public.admin_moderate('post', '20000000-0000-0000-0000-000000000001', 'delete');
+  raise exception 'FAILED: moderated another university';
+exception when others then
+  if sqlerrm like 'FAILED%' then raise; end if;
+  raise notice 'ok - admin cannot moderate another university';
+end $$;
+select pg_temp.reset();
+
+-- Admins may correct a lecturer's contact details even though a student added the lecturer.
+insert into public.lecturers(id, name, email, created_by, updated_by)
+values ('30000000-0000-0000-0000-000000000001', 'Dr Contact Test', 'old@uni.test',
+        '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a', 'admin@uni.test');
+update public.lecturers set email = 'new@uni.test' where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.reset();
+select pg_temp.check((select email from public.lecturers where id = '30000000-0000-0000-0000-000000000001') = 'new@uni.test',
+                     'admin can correct lecturer contact details');
 
 rollback;

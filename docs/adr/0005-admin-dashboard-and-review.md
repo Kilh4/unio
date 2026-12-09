@@ -20,7 +20,8 @@ The owner works on Windows, so the admin side cannot be another iOS target.
   later without losing anything queued before.
 
 ## Consequences
-- Rows that existed before migration 08 are `approved`.
+- Rows that existed before migration 11 are `approved`.
+- Staff carry a `university_id`; admin and review functions only touch that university's rows.
 - The iOS app keeps working unchanged: other students simply do not receive unapproved rows. A later app update can
   show an "under review" badge to the uploader using `review_status`.
 - Announcements exist in the database and dashboard; the app does not show them yet.

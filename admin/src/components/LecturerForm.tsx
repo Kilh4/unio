@@ -14,7 +14,7 @@ export function LecturerForm({ lecturer, onSaved, submitLabel = "حفظ" }: {
   onSaved: () => void | Promise<void>;
   submitLabel?: string;
 }) {
-  const { session } = useSession();
+  const { session, me } = useSession();
   const [form, setForm] = useState({ ...EMPTY_LECTURER, ...lecturer });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function LecturerForm({ lecturer, onSaved, submitLabel = "حفظ" }: {
     };
     const { error } = lecturer.id
       ? await supabase.from("lecturers").update(fields).eq("id", lecturer.id)
-      : await supabase.from("lecturers").insert({ ...fields, created_by: session!.user.id });
+      : await supabase.from("lecturers").insert({ ...fields, created_by: session!.user.id, university_id: me!.university_id });
     setBusy(false);
     if (error) {
       setError(error.code === "23505" ? "فيه دكتور بنفس الاسم" : translateError(error.message));

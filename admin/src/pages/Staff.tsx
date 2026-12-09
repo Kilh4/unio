@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ActionButton, Badge, Card, ErrorNote, Field, Loading, Page } from "../components/ui";
 import { formatDate, ROLE_LABELS } from "../lib/format";
+import { useSession } from "../lib/session";
 import { rpc, supabase } from "../lib/supabase";
 import type { StaffRole } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
@@ -11,10 +12,11 @@ interface StaffRow {
 }
 
 export function Staff() {
+  const { me } = useSession();
   const { data, error, loading, reload } = useAsync(async () => {
     const [staff, { data: lecturers }] = await Promise.all([
       rpc<StaffRow[]>("admin_staff"),
-      supabase.from("lecturers").select("id, name").order("name"),
+      supabase.from("lecturers").select("id, name").eq("university_id", me!.university_id).order("name"),
     ]);
     return { staff, lecturers: (lecturers ?? []) as { id: string; name: string }[] };
   });

@@ -12,6 +12,7 @@
 | هيئة التدريس `lecturer` | ملفي، تقييماتي، موادي (رفع مواد رسمية وتثبيتها)، إعلانات لطلاب مواده |
 
 الدخول برمز يوصل على الإيميل. أي حساب ما له صلاحية يشوف صفحة «ما عندك صلاحية».
+كل موظف تابع لجامعة وحدة، ويشوف بيانات جامعته فقط (المكتبات، الدكاترة، المنشورات، الحراج، الملفات).
 
 ## مسار الملفات المرفوعة
 
@@ -29,11 +30,11 @@
 
 ## التشغيل لأول مرة
 
-1. **قاعدة البيانات:** طبّق `supabase/migrations/20261209000008_admin_review_committee.sql` ثم `…09_review_worker_schedule.sql`.
+1. **قاعدة البيانات:** بعد migration 10، طبّق `supabase/migrations/20261209000011_admin_review_committee.sql` ثم `…12_review_worker_schedule.sql`.
 2. **أول مدير:** من SQL editor في Supabase:
    ```sql
-   insert into public.staff(user_id, role, full_name)
-   select id, 'admin', 'اسمك' from auth.users where email = 'your@email';
+   insert into public.staff(user_id, role, full_name, university_id)
+   select id, 'admin', 'اسمك', 'alasala' from auth.users where email = 'your@email';
    ```
    (لازم يكون الحساب سجل دخول مرة وحدة على الأقل، من التطبيق أو من اللوحة.)
 3. **دالة الفحص:** انشر `supabase/functions/review-worker` مع إيقاف التحقق من JWT (الدالة تتحقق بنفسها)،
@@ -45,7 +46,7 @@
    | `CHECK_MODEL` | لا | الافتراضي `claude-opus-5-5` |
    | `RESEND_API_KEY`, `EMAIL_FROM` | للإيميلات | من [resend.com](https://resend.com)؛ بدونها الإيميلات تنتظر في السجل |
    | `DASHBOARD_URL` | لا | رابط اللوحة اللي يظهر في الإيميلات |
-4. **الجدولة:** أضف سرين في Vault (موضحة أعلى ملف migration 09) عشان الفحص يشتغل كل دقيقة.
+4. **الجدولة:** أضف سرين في Vault (موضحة أعلى ملف migration 12) عشان الفحص يشتغل كل دقيقة.
 5. **نشر اللوحة:** في إعدادات المستودع فعّل GitHub Pages بمصدر «GitHub Actions». أي دمج على `main` ينشرها تلقائياً.
 6. **إيميل الدخول:** في Supabase → Authentication → Email Templates → Magic Link، تأكد إن القالب فيه `{{ .Token }}`.
 
@@ -83,7 +84,8 @@ Anything privileged must be enforced in SQL (a `security definer` function that 
 
 Backend pieces:
 
-- `supabase/migrations/20261209000008_admin_review_committee.sql` — roles, review columns, RPCs, policies.
+- `supabase/migrations/20261209000011_admin_review_committee.sql` — roles, review columns, RPCs, policies.
+  Staff are scoped to one university (`private.staff_university()`); every admin RPC filters by it.
 - `supabase/functions/review-worker/` — automatic check (`decision.ts`, `index.ts`) and email sending (`emails.ts`).
-- `supabase/tests/` — run every migration plus policy tests on a local Postgres:
-  `PGHOST=… PGUSER=… supabase/tests/run-local.sh`.
+- `supabase/tests/review_committee_test.sql` — policy tests, run with every other test by `scripts/test-rls.sh`
+  (needs Docker).

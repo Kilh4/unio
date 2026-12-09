@@ -10,12 +10,18 @@ alter default privileges in schema public grant all on functions to anon, authen
 create schema auth;
 grant usage on schema auth to anon, authenticated;
 create table auth.users (
-  id uuid primary key, instance_id uuid, aud text, role text, email text
+  id uuid primary key, instance_id uuid, aud text, role text, email text, created_at timestamptz default now()
 );
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid
 $$;
 grant execute on function auth.uid() to anon, authenticated;
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+$$;
+grant execute on function auth.jwt() to anon, authenticated, service_role;
+grant usage on schema auth to service_role;
+grant execute on function auth.uid() to service_role;
 
 create schema storage;
 grant usage on schema storage to anon, authenticated;

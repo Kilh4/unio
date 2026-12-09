@@ -6,6 +6,7 @@ export interface Me {
   full_name: string;
   lecturer_id: string | null;
   email: string;
+  university_id: string;
 }
 
 export interface QueueItem {

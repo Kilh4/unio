@@ -13,7 +13,7 @@ export function MyRatings() {
   const { data, error, loading } = useAsync(async () => {
     if (!lecturerId) return null;
     const [summaries, reviews] = await Promise.all([
-      rpc<Summary[]>("lecturer_summaries"),
+      rpc<Summary[]>("university_lecturer_summaries", { p_university: me!.university_id }),
       rpc<Review[]>("lecturer_reviews", { p_lecturer: lecturerId }),
     ]);
     return { summary: summaries.find((s) => s.lecturer_id === lecturerId) ?? null, reviews };

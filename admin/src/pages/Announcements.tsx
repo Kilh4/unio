@@ -70,6 +70,7 @@ function AnnouncementForm({ onSaved }: { onSaved: () => Promise<void> }) {
     setError(null);
     const code = courseCode.replace(/\s/g, "").toUpperCase();
     const { error } = await supabase.from("announcements").insert({
+      university_id: me!.university_id,
       title: title.trim(), body: body.trim(), audience, course_code: code || null,
       is_pinned: !isLecturer && pinned, expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
     });

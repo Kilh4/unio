@@ -29,6 +29,9 @@ const KNOWN_ERRORS: Record<string, string> = {
   "you cannot remove yourself": "ما تقدر تحذف نفسك",
   "you cannot remove your own admin role": "ما تقدر تشيل صلاحية المدير عن نفسك",
   "invalid course code": "رمز المادة غير صحيح (مثال: CS101)",
+  "this person is staff at another university": "هذا الشخص مضاف في جامعة ثانية",
+  "only the student who added this lecturer": "ما تقدر تعدل الاسم أو البريد أو الهاتف لهذا الدكتور",
+  "rate limit": "محاولات كثيرة، جرب بعد شوي",
 };
 
 export function translateError(message: string): string {

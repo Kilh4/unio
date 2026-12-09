@@ -12,6 +12,9 @@
 --   rejected      visible only to the uploader (with the reason) and to staff.
 -- Staff uploads (admin, lecturer) are approved on insert and marked official.
 -- Every decision is written to public.review_events and queues an email in public.email_outbox.
+--
+-- Staff belong to one university (migration 08): admins and reviewers only see and act on that university's
+-- libraries, lecturers, posts and listings. Requires migration 10 (security hardening) to be applied first.
 
 -- ---------------------------------------------------------------- staff
 
@@ -22,9 +25,11 @@ create table public.staff (
   role public.staff_role not null,
   full_name text not null default '' check (char_length(full_name) <= 120),
   lecturer_id uuid references public.lecturers(id) on delete set null,
+  university_id text not null default 'alasala' references public.universities(id),
   added_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
+create index staff_university_idx on public.staff(university_id);
 create index staff_lecturer_idx on public.staff(lecturer_id);
 create index staff_added_by_idx on public.staff(added_by);
 
@@ -34,15 +39,22 @@ create table public.staff_invites (
   role public.staff_role not null,
   full_name text not null default '' check (char_length(full_name) <= 120),
   lecturer_id uuid references public.lecturers(id) on delete set null,
+  university_id text not null default 'alasala' references public.universities(id),
   invited_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
 create index staff_invites_lecturer_idx on public.staff_invites(lecturer_id);
+create index staff_invites_university_idx on public.staff_invites(university_id);
 create index staff_invites_invited_by_idx on public.staff_invites(invited_by);
 
 create function private.staff_role() returns public.staff_role
 language sql stable security definer set search_path = '' as $$
   select s.role from public.staff s where s.user_id = (select auth.uid());
+$$;
+
+create function private.staff_university() returns text
+language sql stable security definer set search_path = '' as $$
+  select s.university_id from public.staff s where s.user_id = (select auth.uid());
 $$;
 
 create function private.is_admin() returns boolean
@@ -64,6 +76,8 @@ $$;
 
 revoke execute on function private.staff_role() from public, anon;
 revoke execute on function private.is_admin() from public, anon;
+revoke execute on function private.staff_university() from public, anon;
+grant execute on function private.staff_university() to authenticated;
 revoke execute on function private.is_reviewer() from public, anon;
 revoke execute on function private.is_trusted_caller() from public, anon;
 grant execute on function private.staff_role() to authenticated;
@@ -215,14 +229,17 @@ revoke execute on function private.guard_resource_review() from public, anon, au
 -- Students see approved items, their own uploads and (as library moderators) everything in their library.
 drop policy "resources: members read" on public.resources;
 create policy "resources: members read" on public.resources for select to authenticated using (
-  (select private.is_reviewer())
+  ((select private.is_reviewer())
+   and exists (select 1 from public.spaces s where s.id = space_id and s.university_id = (select private.staff_university())))
   or uploaded_by = (select auth.uid())
   or ((select private.is_member(space_id))
       and ((select private.is_moderator(space_id)) or (review_status = 'approved' and not is_hidden))));
 
 -- The committee opens files from any library.
 create policy "hub: reviewers read" on storage.objects for select to authenticated using (
-  bucket_id = 'hub' and (select private.is_reviewer()));
+  bucket_id = 'hub' and (select private.is_reviewer())
+  and exists (select 1 from public.spaces s where s.id::text = (storage.foldername(name))[1]
+              and s.university_id = (select private.staff_university())));
 
 -- ---------------------------------------------------------------- announcements
 
@@ -235,10 +252,12 @@ create table public.announcements (
   audience public.announcement_audience not null default 'everyone',
   course_code text check (course_code is null or course_code ~ '^[A-Z]{2,5}[0-9]{3}$'),
   is_pinned boolean not null default false,
+  university_id text not null default 'alasala' references public.universities(id),
   created_by uuid not null default auth.uid() references auth.users(id) on delete cascade,
   created_at timestamptz not null default now(),
   expires_at timestamptz
 );
+create index announcements_university_idx on public.announcements(university_id, created_at desc);
 create index announcements_created_idx on public.announcements(created_at desc);
 create index announcements_created_by_idx on public.announcements(created_by);
 
@@ -270,6 +289,7 @@ create policy "announcements: read current" on public.announcements for select t
   using (expires_at is null or expires_at > now() or created_by = (select auth.uid()) or (select private.is_admin()));
 create policy "announcements: admin or lecturer posts" on public.announcements for insert to authenticated
   with check (created_by = (select auth.uid())
+              and university_id = (select private.staff_university())
               and ((select private.is_admin())
                    or ((select private.staff_role()) = 'lecturer' and course_code is not null and audience = 'students')));
 create policy "announcements: author or admin edits" on public.announcements for update to authenticated
@@ -281,7 +301,8 @@ create policy "announcements: author or admin deletes" on public.announcements f
 -- ---------------------------------------------------------------- RPCs: identity
 
 -- Returns the caller's staff record, claiming a pending invite for their email first.
-create function public.whoami() returns table (role public.staff_role, full_name text, lecturer_id uuid, email text)
+create function public.whoami() returns table (
+  role public.staff_role, full_name text, lecturer_id uuid, email text, university_id text)
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
@@ -293,13 +314,14 @@ begin
   if not exists (select 1 from public.staff where user_id = v_uid) and v_email is not null then
     select * into v_invite from public.staff_invites where staff_invites.email = v_email;
     if found then
-      insert into public.staff(user_id, role, full_name, lecturer_id, added_by)
-      values (v_uid, v_invite.role, v_invite.full_name, v_invite.lecturer_id, v_invite.invited_by);
+      insert into public.staff(user_id, role, full_name, lecturer_id, university_id, added_by)
+      values (v_uid, v_invite.role, v_invite.full_name, v_invite.lecturer_id, v_invite.university_id, v_invite.invited_by);
       delete from public.staff_invites where staff_invites.email = v_email;
       perform private.audit('staff.joined', 'staff', v_uid::text, jsonb_build_object('role', v_invite.role));
     end if;
   end if;
-  return query select s.role, s.full_name, s.lecturer_id, v_email from public.staff s where s.user_id = v_uid;
+  return query select s.role, s.full_name, s.lecturer_id, v_email, s.university_id
+    from public.staff s where s.user_id = v_uid;
 end $$;
 
 -- ---------------------------------------------------------------- RPCs: review committee
@@ -322,8 +344,8 @@ begin
     from public.resources r
     join public.spaces s on s.id = r.space_id
     left join auth.users u on u.id = r.uploaded_by
-    where (p_status is null and r.review_status in ('pending', 'needs_review'))
-       or r.review_status = p_status
+    where s.university_id = private.staff_university()
+      and ((p_status is null and r.review_status in ('pending', 'needs_review')) or r.review_status = p_status)
     order by case when p_status is null then r.created_at end asc,
              coalesce(r.reviewed_at, r.created_at) desc
     limit least(greatest(p_limit, 1), 500);
@@ -368,6 +390,10 @@ returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not private.is_reviewer() then raise exception 'reviewers only'; end if;
   if p_decision not in ('approve', 'reject', 'reopen') then raise exception 'invalid decision'; end if;
+  if not exists (select 1 from public.resources r join public.spaces s on s.id = r.space_id
+                 where r.id = p_resource and s.university_id = private.staff_university()) then
+    raise exception 'resource not found';
+  end if;
   if p_decision = 'reject' and char_length(trim(coalesce(p_note, ''))) < 3 then
     raise exception 'a reason is required to reject';
   end if;
@@ -386,6 +412,7 @@ declare
   v_reject numeric := coalesce((private.setting('auto_reject_min_confidence'))::numeric, 0.9);
   v_status public.review_status;
   v_title text;
+  v_university text;
 begin
   if not private.is_trusted_caller() then raise exception 'server only'; end if;
   if p_verdict not in ('accept', 'reject', 'unsure') then raise exception 'invalid verdict'; end if;
@@ -415,8 +442,11 @@ begin
     update public.resources set review_status = 'needs_review' where id = p_resource;
     perform set_config('unio.review_write', 'off', true);
     if coalesce((private.setting('notify_reviewers'))::boolean, true) then
+      select sp.university_id into v_university
+        from public.resources r join public.spaces sp on sp.id = r.space_id where r.id = p_resource;
       perform private.queue_email(u.email, 'review_needed', jsonb_build_object('title', v_title))
-      from public.staff s join auth.users u on u.id = s.user_id where s.role in ('admin', 'reviewer');
+      from public.staff s join auth.users u on u.id = s.user_id
+      where s.role in ('admin', 'reviewer') and s.university_id = v_university;
     end if;
   else
     perform private.apply_review(p_resource, v_status, null,
@@ -426,36 +456,45 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- RPCs: administration
+-- Every admin function works on the caller's university only (private.staff_university()).
 
 create function public.admin_overview() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
+declare v_uni text := private.staff_university();
 begin
-  if private.staff_role() is null then raise exception 'staff only'; end if;
-  return jsonb_build_object(
-    'users', (select count(*) from auth.users),
-    'users_7d', (select count(*) from auth.users where created_at > now() - interval '7 days'),
-    'libraries', (select count(*) from public.spaces where is_library),
-    'resources', (select count(*) from public.resources),
-    'resources_7d', (select count(*) from public.resources where created_at > now() - interval '7 days'),
-    'review_pending', (select count(*) from public.resources where review_status = 'pending'),
-    'review_needs_human', (select count(*) from public.resources where review_status = 'needs_review'),
-    'approved', (select count(*) from public.resources where review_status = 'approved'),
-    'rejected', (select count(*) from public.resources where review_status = 'rejected'),
-    'auto_decided', (select count(*) from public.review_events where action in ('approved', 'rejected') and actor_id is null),
-    'lecturers', (select count(*) from public.lecturers),
-    'ratings', (select count(*) from public.lecturer_ratings),
-    'posts', (select count(*) from public.posts),
-    'posts_hidden', (select count(*) from public.posts where is_hidden),
-    'listings', (select count(*) from public.listings),
-    'listings_hidden', (select count(*) from public.listings where is_hidden),
-    'emails_queued', (select count(*) from public.email_outbox where status = 'queued'),
-    'emails_failed', (select count(*) from public.email_outbox where status = 'failed'),
-    'uploads_by_day', (
-      select coalesce(jsonb_agg(jsonb_build_object('day', d::date, 'count', c) order by d), '[]')
-      from (select date_trunc('day', g) d,
-                   (select count(*) from public.resources r where date_trunc('day', r.created_at) = date_trunc('day', g)) c
-            from generate_series(now() - interval '13 days', now(), interval '1 day') g) t)
-  );
+  if v_uni is null then raise exception 'staff only'; end if;
+  return (
+    with lib as (select id from public.spaces where university_id = v_uni),
+         res as (select r.* from public.resources r where r.space_id in (select id from lib)),
+         members as (select distinct m.user_id from public.space_members m where m.space_id in (select id from lib))
+    select jsonb_build_object(
+      'users', (select count(*) from members),
+      'users_7d', (select count(*) from members m join auth.users u on u.id = m.user_id
+                   where u.created_at > now() - interval '7 days'),
+      'libraries', (select count(*) from public.spaces where university_id = v_uni and is_library),
+      'resources', (select count(*) from res),
+      'resources_7d', (select count(*) from res where created_at > now() - interval '7 days'),
+      'review_pending', (select count(*) from res where review_status = 'pending'),
+      'review_needs_human', (select count(*) from res where review_status = 'needs_review'),
+      'approved', (select count(*) from res where review_status = 'approved'),
+      'rejected', (select count(*) from res where review_status = 'rejected'),
+      'auto_decided', (select count(*) from public.review_events e join res on res.id = e.resource_id
+                       where e.action in ('approved', 'rejected') and e.actor_id is null),
+      'lecturers', (select count(*) from public.lecturers where university_id = v_uni),
+      'ratings', (select count(*) from public.lecturer_ratings r join public.lecturers l on l.id = r.lecturer_id
+                  where l.university_id = v_uni),
+      'posts', (select count(*) from public.posts where university_id = v_uni),
+      'posts_hidden', (select count(*) from public.posts where university_id = v_uni and is_hidden),
+      'listings', (select count(*) from public.listings where university_id = v_uni),
+      'listings_hidden', (select count(*) from public.listings where university_id = v_uni and is_hidden),
+      'emails_queued', (select count(*) from public.email_outbox where status = 'queued'),
+      'emails_failed', (select count(*) from public.email_outbox where status = 'failed'),
+      'uploads_by_day', (
+        select coalesce(jsonb_agg(jsonb_build_object('day', d::date, 'count', c) order by d), '[]')
+        from (select date_trunc('day', g) d,
+                     (select count(*) from res where date_trunc('day', res.created_at) = date_trunc('day', g)) c
+              from generate_series(now() - interval '13 days', now(), interval '1 day') g) t)
+    ));
 end $$;
 
 -- Staff list with emails (admins only).
@@ -463,34 +502,47 @@ create function public.admin_staff() returns table (
   user_id uuid, email text, role public.staff_role, full_name text, lecturer_id uuid, created_at timestamptz, pending boolean)
 language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
+declare v_uni text := private.staff_university();
 begin
   if not private.is_admin() then raise exception 'admins only'; end if;
   return query
     select s.user_id, u.email::text, s.role, s.full_name, s.lecturer_id, s.created_at, false
-    from public.staff s join auth.users u on u.id = s.user_id
+    from public.staff s join auth.users u on u.id = s.user_id where s.university_id = v_uni
     union all
-    select null, i.email, i.role, i.full_name, i.lecturer_id, i.created_at, true from public.staff_invites i
+    select null, i.email, i.role, i.full_name, i.lecturer_id, i.created_at, true
+    from public.staff_invites i where i.university_id = v_uni
     order by 7, 6 desc;
 end $$;
 
+-- Adds or updates a staff member of the caller's university (an invite if they have no account yet).
 create function public.admin_set_staff(p_email text, p_role public.staff_role, p_full_name text default '',
                                        p_lecturer uuid default null)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_email text := lower(trim(p_email));
+  v_uni text := private.staff_university();
   v_uid uuid;
 begin
   if not private.is_admin() then raise exception 'admins only'; end if;
+  if p_lecturer is not null and not exists (select 1 from public.lecturers where id = p_lecturer and university_id = v_uni) then
+    raise exception 'lecturer not found';
+  end if;
   select id into v_uid from auth.users where lower(email) = v_email;
   if v_uid = (select auth.uid()) and p_role <> 'admin' then raise exception 'you cannot remove your own admin role'; end if;
   if v_uid is not null then
-    insert into public.staff(user_id, role, full_name, lecturer_id, added_by)
-    values (v_uid, p_role, coalesce(p_full_name, ''), p_lecturer, (select auth.uid()))
+    if exists (select 1 from public.staff where user_id = v_uid and university_id <> v_uni) then
+      raise exception 'this person is staff at another university';
+    end if;
+    insert into public.staff(user_id, role, full_name, lecturer_id, university_id, added_by)
+    values (v_uid, p_role, coalesce(p_full_name, ''), p_lecturer, v_uni, (select auth.uid()))
     on conflict (user_id) do update set role = excluded.role, full_name = excluded.full_name,
                                         lecturer_id = excluded.lecturer_id;
   else
-    insert into public.staff_invites(email, role, full_name, lecturer_id, invited_by)
-    values (v_email, p_role, coalesce(p_full_name, ''), p_lecturer, (select auth.uid()))
+    if exists (select 1 from public.staff_invites where email = v_email and university_id <> v_uni) then
+      raise exception 'this person is staff at another university';
+    end if;
+    insert into public.staff_invites(email, role, full_name, lecturer_id, university_id, invited_by)
+    values (v_email, p_role, coalesce(p_full_name, ''), p_lecturer, v_uni, (select auth.uid()))
     on conflict (email) do update set role = excluded.role, full_name = excluded.full_name,
                                       lecturer_id = excluded.lecturer_id;
   end if;
@@ -500,15 +552,19 @@ end $$;
 
 create function public.admin_remove_staff(p_email text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_email text := lower(trim(p_email));
+declare
+  v_email text := lower(trim(p_email));
+  v_uni text := private.staff_university();
 begin
   if not private.is_admin() then raise exception 'admins only'; end if;
   if v_email = lower((select auth.jwt()) ->> 'email') then raise exception 'you cannot remove yourself'; end if;
-  delete from public.staff s using auth.users u where u.id = s.user_id and lower(u.email) = v_email;
-  delete from public.staff_invites where email = v_email;
+  delete from public.staff s using auth.users u
+   where u.id = s.user_id and lower(u.email) = v_email and s.university_id = v_uni;
+  delete from public.staff_invites where email = v_email and university_id = v_uni;
   perform private.audit('staff.remove', 'staff', v_email);
 end $$;
 
+-- Settings apply to the whole service; only admins change them.
 create function public.admin_set_setting(p_key text, p_value jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -526,7 +582,9 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if not private.is_admin() then raise exception 'admins only'; end if;
   return query select p.id, p.course_code, p.body, p.is_hidden, p.reports_count, p.created_at
-    from public.posts p where not p_only_flagged or p.reports_count > 0 or p.is_hidden
+    from public.posts p
+    where p.university_id = private.staff_university()
+      and (not p_only_flagged or p.reports_count > 0 or p.is_hidden)
     order by p.created_at desc limit 300;
 end $$;
 
@@ -539,7 +597,9 @@ begin
   if not private.is_admin() then raise exception 'admins only'; end if;
   return query select l.id, l.title, l.details, l.price, l.category, l.contact, l.is_sold, l.is_hidden,
                       l.reports_count, l.created_at
-    from public.listings l where not p_only_flagged or l.reports_count > 0 or l.is_hidden
+    from public.listings l
+    where l.university_id = private.staff_university()
+      and (not p_only_flagged or l.reports_count > 0 or l.is_hidden)
     order by l.created_at desc limit 300;
 end $$;
 
@@ -554,37 +614,56 @@ begin
   return query select r.lecturer_id, md5(r.user_id::text || r.lecturer_id::text), l.name, r.explanation, r.grading,
                       r.manner, r.course_code, r.comment, r.is_hidden, r.created_at
     from public.lecturer_ratings r join public.lecturers l on l.id = r.lecturer_id
-    where r.comment <> '' or r.is_hidden
+    where l.university_id = private.staff_university() and (r.comment <> '' or r.is_hidden)
     order by r.created_at desc limit 300;
 end $$;
 
--- One entry point for hide / show / delete across community content.
+-- One entry point for hide / show / delete across community content of the caller's university.
 create function public.admin_moderate(p_target text, p_id text, p_action text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_hide boolean := p_action = 'hide';
+declare
+  v_hide boolean := p_action = 'hide';
+  v_uni text := private.staff_university();
+  v_lecturer uuid;
+  v_key text;
 begin
   if not private.is_admin() then raise exception 'admins only'; end if;
   if p_action not in ('hide', 'show', 'delete') then raise exception 'invalid action'; end if;
   case p_target
     when 'post' then
+      if not exists (select 1 from public.posts where id = p_id::uuid and university_id = v_uni) then
+        raise exception 'not found';
+      end if;
       if p_action = 'delete' then delete from public.posts where id = p_id::uuid;
       else update public.posts set is_hidden = v_hide, reports_count = case when v_hide then reports_count else 0 end
            where id = p_id::uuid; end if;
     when 'listing' then
+      if not exists (select 1 from public.listings where id = p_id::uuid and university_id = v_uni) then
+        raise exception 'not found';
+      end if;
       if p_action = 'delete' then delete from public.listings where id = p_id::uuid;
       else update public.listings set is_hidden = v_hide, reports_count = case when v_hide then reports_count else 0 end
            where id = p_id::uuid; end if;
     when 'resource' then
+      if not exists (select 1 from public.resources r join public.spaces s on s.id = r.space_id
+                     where r.id = p_id::uuid and s.university_id = v_uni) then
+        raise exception 'not found';
+      end if;
       if p_action = 'delete' then delete from public.resources where id = p_id::uuid;
       else update public.resources set is_hidden = v_hide, reports_count = case when v_hide then reports_count else 0 end
            where id = p_id::uuid; end if;
     when 'rating' then -- p_id is '<lecturer_id>:<user_key>' from admin_ratings
+      v_lecturer := split_part(p_id, ':', 1)::uuid;
+      v_key := split_part(p_id, ':', 2);
+      if not exists (select 1 from public.lecturers where id = v_lecturer and university_id = v_uni) then
+        raise exception 'not found';
+      end if;
       if p_action = 'delete' then
-        delete from public.lecturer_ratings r where r.lecturer_id = split_part(p_id, ':', 1)::uuid
-          and md5(r.user_id::text || r.lecturer_id::text) = split_part(p_id, ':', 2);
+        delete from public.lecturer_ratings r
+         where r.lecturer_id = v_lecturer and md5(r.user_id::text || r.lecturer_id::text) = v_key;
       else
-        update public.lecturer_ratings r set is_hidden = v_hide where r.lecturer_id = split_part(p_id, ':', 1)::uuid
-          and md5(r.user_id::text || r.lecturer_id::text) = split_part(p_id, ':', 2);
+        update public.lecturer_ratings r set is_hidden = v_hide
+         where r.lecturer_id = v_lecturer and md5(r.user_id::text || r.lecturer_id::text) = v_key;
       end if;
     else raise exception 'invalid target';
   end case;
@@ -604,7 +683,9 @@ begin
            (select count(*)::int from public.resources r where r.space_id = s.id),
            (select count(*)::int from public.resources r where r.space_id = s.id and r.review_status in ('pending', 'needs_review')),
            s.created_at
-    from public.spaces s where s.is_library order by s.course_code;
+    from public.spaces s
+    where s.is_library and s.university_id = private.staff_university()
+    order by s.course_code;
 end $$;
 
 -- ---------------------------------------------------------------- RPCs: lecturer portal
@@ -615,11 +696,37 @@ language plpgsql security definer set search_path = '' as $$
 declare s public.spaces;
 begin
   if coalesce(private.staff_role()::text, '') not in ('admin', 'lecturer') then raise exception 'lecturers only'; end if;
-  s := public.open_course_space(p_code, p_title);
+  s := public.open_university_course_space(private.staff_university(), p_code, p_title);
   update public.space_members set role = 'lecturer'
    where space_id = s.id and user_id = (select auth.uid()) and role = 'student';
   return s;
 end $$;
+
+-- Migration 10 lets only the student who added a lecturer change the name, e-mail or phone.
+-- Admins of that university and the lecturer's own linked account may change them too.
+create or replace function private.guard_lecturer_update() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_staff public.staff;
+begin
+  if v_uid is null then return new; end if;  -- service role / SQL editor
+  select * into v_staff from public.staff where user_id = v_uid;
+  new.id := old.id;
+  new.created_by := old.created_by;
+  new.university_id := old.university_id;
+  new.updated_by := v_uid;
+  new.updated_at := now();
+  if (new.name <> old.name or new.email is distinct from old.email or new.phone is distinct from old.phone)
+     and old.created_by is distinct from v_uid
+     and not coalesce(v_staff.role = 'admin' and v_staff.university_id = old.university_id, false)
+     and not coalesce(v_staff.role = 'lecturer' and v_staff.lecturer_id = old.id, false) then
+    raise exception 'only the student who added this lecturer can change the name, e-mail or phone' using errcode = '42501';
+  end if;
+  insert into private.lecturer_changes(lecturer_id, changed_by, old_row) values (old.id, v_uid, to_jsonb(old));
+  return new;
+end $$;
+revoke execute on function private.guard_lecturer_update() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- grants
 
