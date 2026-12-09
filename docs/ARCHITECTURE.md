@@ -21,6 +21,9 @@ flowchart TB
         FeatureExams
         FeatureGrades
         FeatureCourses
+        FeatureInbox
+        FeatureFinance
+        FeatureHub
         FeatureSettings
         FeatureOnboarding
     end
@@ -36,6 +39,9 @@ flowchart TB
         UnioPersistence["UnioPersistence\n(GRDB, single source of truth)"]
         UnioSync["UnioSync\n(SyncEngine actor)"]
         UnioPDF["UnioPDF\n(exam PDF + conflict engine)"]
+        UnioGoogle["UnioGoogle\n(read-only Gmail + Classroom)"]
+        UnioAnnouncements["UnioAnnouncements\n(on-device ranking)"]
+        UnioHub["UnioHub\n(Supabase REST: libraries,\nlecturers, community, market)"]
     end
 
     subgraph Infra["Infrastructure"]
@@ -56,6 +62,8 @@ flowchart TB
     UnioPersistence --> Domain
     UnioSync --> Domain
     UnioPDF --> Domain
+    UnioHub --> Domain
+    UnioHub --> UnioNetworking
 ```
 
 **Dependency rule:** arrows point inward. `UnioDomain` imports nothing but Foundation.
@@ -99,17 +107,37 @@ sequenceDiagram
 
 ## Security model
 
-* Login happens in a `WKWebView` on the real university page, with a **non-persistent** data store.
-  The app never sees the password field; it only receives the SIS cookies after leaving `/login`.
-* Cookies live in the Keychain (`AfterFirstUnlockThisDeviceOnly`) via `SessionCookieVault`,
-  which accepts cookies for the SIS domain only.
-* `HostAllowlist.sisOnly`: every request must be HTTPS to `sis.alasala.edu.sa`. No backend,
-  no analytics, no third-party SDKs that phone home.
+* **SIS login** uses a native form (`SISLoginForm` → `SISLoginService`): one form POST to
+  `https://sis.alasala.edu.sa/login/index.php`, verified by fetching a student page. The password
+  goes nowhere else. It is stored only if the student turns on «تذكرني», as a Keychain item
+  (`AfterFirstUnlockThisDeviceOnly`), and is used only to silently renew an expired session.
+  The real university page in a non-persistent `WKWebView` remains as a fallback.
+* Cookies live in the Keychain via `SessionCookieVault`, which accepts cookies for the SIS domain only.
+* `HostAllowlist.sisOnly`: every SIS request must be HTTPS to `sis.alasala.edu.sa`. Apart from the login
+  POST, all SIS requests are GETs. Clear User-Agent `Unio/1.0 (personal student client; iOS)`.
+* No analytics and no third-party SDKs that phone home.
 * The database file uses `completeUntilFirstUserAuthentication` (so background sync works) and
   the app is gated behind Face ID / passcode.
 * Logout = `SecureEraser`: Keychain + database + cookies wiped.
-* Google and the course hub use their own cookie-less sessions with their own allowlists; the SIS session only ever reaches the SIS host.
-* Only GET requests to the university. Clear User-Agent `Unio/1.0 (personal student client; iOS)`.
+* Google and the shared hub use their own cookie-less sessions with their own allowlists. The SIS
+  session and password only ever reach the SIS host.
+
+## Shared features (UnioHub + FeatureHub)
+
+Everything students share lives in one Supabase project with **its own identity** (email code or Apple),
+separate from SIS. See ADR 0004 and ADR 0005.
+
+| Feature | Tables / storage | Protection |
+|---|---|---|
+| Course library (olds, books, references, recordings, files, links, groups) | `spaces`, `space_members`, `resources`, bucket `hub` | RLS by membership; `open_course_space` RPC joins the caller |
+| Lecturer directory + ratings (الشرح، الدرجات، الأسلوب) | `lecturers`, `lecturer_ratings` | ratings readable only by their author; anonymous aggregates via RPCs |
+| Community feed | `posts`, `post_reports` | author-only delete; 3 reports hide a post |
+| Campus market («حراج الجامعة») | `listings`, `listing_reports`, bucket `market` | seller-only edit (column grants), 3 reports hide; no payments |
+
+SQL lives in `supabase/migrations/` (numbered, applied in order). The iOS side is a small REST client
+(`SupabaseHub` actor, split by feature into `SupabaseCommunity.swift` and `SupabaseMarket.swift`) behind
+the domain protocols `HubService`, `CommunityService` and `MarketService`. `UnavailableHub` is the
+no-backend fallback.
 
 ## Package map
 
@@ -127,7 +155,7 @@ sequenceDiagram
 | UnioPreviewSupport | Fake data + mock repositories for previews/tests | ✅ |
 | UnioGoogle | Read-only Google: PKCE OAuth, Gmail, Classroom | ✅ |
 | UnioAnnouncements | On-device classifier, dedupe, ranking, attendance warnings, Meet links | ✅ |
-| UnioHub | Supabase REST client for shared course spaces | ✅ |
+| UnioHub | Supabase REST client: course libraries, lecturers, community, market | ✅ |
 | UnioLiveActivity | ActivityKit attributes shared by app and widget | builds |
 | Features/* | ViewModels (Linux) + Views (iOS) | ViewModels ✅ |
 

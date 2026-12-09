@@ -72,3 +72,6 @@ docs/            ARCHITECTURE, DESIGN, TOOLS, SIS_MAP, ADRs
 - ملفات الاختبار (fixtures) مصطنعة ومجهّلة بالكامل. لا تضف HTML حقيقي من حسابك.
 
 شوف [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) و[docs/adr](docs/adr).
+
+## للمطورين
+تبي تطوّر على التطبيق؟ ابدأ من [CONTRIBUTING.md](CONTRIBUTING.md) (البناء، الاختبارات، وين يروح كل كود، والقواعد)، وبعدها [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) وقرارات التصميم في [docs/adr](docs/adr).
