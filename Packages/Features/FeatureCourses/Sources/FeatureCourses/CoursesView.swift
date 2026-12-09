@@ -14,6 +14,7 @@ public struct CoursesView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(spacing: UnioSpacing.sm) {
+                if !model.items.isEmpty { StreakCard(days: model.streak) }
                 ForEach(model.items) { item in
                     NavigationLink(value: item.section.course.code) {
                         CourseRow(item: item, warnAt: model.warnAt, denialAt: model.denialAt)
@@ -30,6 +31,39 @@ public struct CoursesView: View {
             }
         }
         .task { await model.start() }
+    }
+}
+
+/// Attendance streak. Shows progress, never guilt: a zero streak gets an invitation, not a warning.
+struct StreakCard: View {
+    let days: Int
+    @State private var appeared = false
+
+    var body: some View {
+        HStack(spacing: UnioSpacing.md) {
+            Image(systemSymbol: .flameFill)
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(days > 0 ? AnyShapeStyle(UnioColor.warning.gradient) : AnyShapeStyle(UnioColor.textSecondary))
+                .symbolEffect(.bounce, value: appeared)
+            VStack(alignment: .leading, spacing: 2) {
+                if days > 0 {
+                    Text("سلسلة حضورك: \(days) يوم", bundle: .module).font(UnioFont.headline)
+                    Text("كل يوم تسجّل فيه حضورك يكبّرها. الغياب بعذر ما يكسرها.", bundle: .module)
+                        .font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
+                } else {
+                    Text("ابدأ سلسلة حضورك", bundle: .module).font(UnioFont.headline)
+                    Text("سجّل حضورك من صفحة المادة أو من زر «سجّل حضوري» في التنبيه.", bundle: .module)
+                        .font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(UnioSpacing.md)
+        .unioGlass(cornerRadius: UnioRadius.lg)
+        .accessibilityElement(children: .combine)
+        .onAppear { appeared = true }
+        .contentTransition(.numericText())
+        .animation(UnioMotion.smooth, value: days)
     }
 }
 

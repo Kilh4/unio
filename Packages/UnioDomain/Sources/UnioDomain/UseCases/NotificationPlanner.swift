@@ -92,6 +92,44 @@ public struct NotificationPlanner: Sendable {
         }
     }
 
+    /// One calm summary on Thursday evening (end of the Saudi week): how many classes, exams and
+    /// deliverables are coming next week. A single, predictable, useful touchpoint brings students back
+    /// without nagging (docs/ENGAGEMENT.md). Returns nil when there is nothing worth saying.
+    public func weeklyRecap(schedule: SemesterSchedule?, exams: [Exam], assignments: [Assignment],
+                            now: Date) -> PlannedNotification? {
+        guard preferences.allows(.weeklyRecap), let fire = nextThursdayEvening(after: now),
+              let weekStart = calendar.date(byAdding: .day, value: 3, to: calendar.startOfDay(for: fire)),
+              let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart),
+              let examHorizon = calendar.date(byAdding: .day, value: 14, to: weekStart) else { return nil }
+
+        let lectures = schedule?.meetings.count ?? 0
+        let upcomingExams = exams.filter { exam in
+            guard let day = calendar.date(from: exam.date) else { return false }
+            return day >= weekStart && day < examHorizon
+        }.count
+        let due = assignments.filter { item in
+            guard item.state == .assigned, let date = item.dueDate else { return false }
+            return date >= weekStart && date < weekEnd
+        }.count
+        guard lectures + upcomingExams + due > 0 else { return nil }
+
+        var parts: [String] = []
+        if lectures > 0 { parts.append("\(lectures) محاضرة") }
+        if due > 0 { parts.append("\(due) تسليم") }
+        if upcomingExams > 0 { parts.append("\(upcomingExams) اختبار خلال أسبوعين") }
+        return PlannedNotification(
+            id: "recap-weekly", kind: .weeklyRecap, title: "أسبوعك الجاي",
+            body: parts.joined(separator: " · ") + ". خذ نظرة وجهّز نفسك.",
+            threadID: "weekly-recap", trigger: .at(fire), urgency: .passive, playsSound: false,
+            route: .today, relevance: 0.4)
+    }
+
+    /// Thursday 20:00 strictly after `now`.
+    func nextThursdayEvening(after now: Date) -> Date? {
+        calendar.nextDate(after: now, matching: DateComponents(hour: 20, minute: 0, weekday: Weekday.thursday.rawValue),
+                          matchingPolicy: .nextTime)
+    }
+
     // MARK: Immediate alerts
 
     /// Real differences found by a sync. Room and time changes are time-sensitive.

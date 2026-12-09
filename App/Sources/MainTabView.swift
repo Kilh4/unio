@@ -2,6 +2,7 @@ import AuthenticationServices
 import SwiftUI
 import SFSafeSymbols
 import UniformTypeIdentifiers
+import UnioCore
 import UnioDesignSystem
 import UnioDomain
 import FeatureCourses
@@ -97,6 +98,13 @@ struct MainTabView: View {
                         NavigationLink(value: MoreScreen.courses) { Label("مقرراتي والغياب", systemSymbol: .personCropCircleBadgeCheckmark) }
                     }
                     NavigationLink(value: MoreScreen.settings) { Label("الإعدادات", systemSymbol: .gearshapeFill) }
+                    Section {
+                        ShareLink(item: UnioLinks.download, message: Text(UnioLinks.Invite.general)) {
+                            Label("ادعُ زملاءك لـ Unio", systemSymbol: .personBadgePlus)
+                        }
+                    } footer: {
+                        Text("كل ما زاد الطلاب من دفعتك، زادت الأولدات والمراجع في موادك.")
+                    }
                 }
                 .navigationTitle("المزيد")
                 .navigationDestination(for: MoreScreen.self) { screen in destination(screen) }

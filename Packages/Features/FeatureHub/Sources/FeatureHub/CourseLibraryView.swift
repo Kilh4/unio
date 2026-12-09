@@ -3,6 +3,7 @@ import QuickLook
 import SwiftUI
 import SFSafeSymbols
 import UniformTypeIdentifiers
+import UnioCore
 import UnioDesignSystem
 import UnioDomain
 
@@ -67,8 +68,16 @@ struct CourseLibraryView: View {
         .background(UnioBackground())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Invite classmates at the moment the library is useful: each new member makes it more useful.
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(item: UnioLinks.download, message: Text(UnioLinks.Invite.course(code.rawValue))) {
+                    Label("ادعُ زملاءك", systemSymbol: .personBadgePlus)
+                }
+            }
+        }
         .overlay {
-            if !loaded { ProgressView().controlSize(.large) }
+            if !loaded { SkeletonList(count: 6, rowHeight: 60).background(UnioBackground()) }
         }
         .sheet(item: $linkKind) { kind in AddLinkSheet(model: model, initialKind: kind) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image, .presentation, .spreadsheet, .text, .zip, .data]) { result in

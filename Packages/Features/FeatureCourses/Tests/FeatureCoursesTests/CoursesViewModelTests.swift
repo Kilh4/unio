@@ -16,5 +16,6 @@ struct CoursesViewModelTests {
         await model.log(.absent, for: CourseCode("ENGL201"))
         let english = model.items.first { $0.section.course.code == CourseCode("ENGL201") }
         #expect(english?.absencePercent == 3.3) // 1 of 2/week * 15 weeks
+        #expect(model.streak == 0) // an absence ends the streak
     }
 }
