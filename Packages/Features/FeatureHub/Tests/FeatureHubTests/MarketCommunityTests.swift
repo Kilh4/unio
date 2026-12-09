@@ -7,8 +7,12 @@ import UnioPreviewSupport
 final class FakeMarket: MarketService, @unchecked Sendable {
     var items: [MarketListing] = []
     var reported: [String] = []
+    var pageLimit = 100
 
-    func listings() async throws -> [MarketListing] { items }
+    func listings(before: Date?) async throws -> [MarketListing] {
+        guard let before else { return Array(items.prefix(pageLimit)) }
+        return Array(items.filter { $0.createdAt < before }.prefix(pageLimit))
+    }
     func photoURLs(for paths: [String]) async throws -> [String: URL] {
         Dictionary(uniqueKeysWithValues: paths.map { ($0, URL(string: "https://example.invalid/\($0)")!) })
     }
@@ -50,6 +54,27 @@ final class FakeMarket: MarketService, @unchecked Sendable {
         #expect(MarketViewModel.price(market.items[1]) == "30 ر.س")
     }
 
+    @Test func pagesUntilAShortPage() async {
+        let hub = FakeHub()
+        hub.user = "u1"
+        let market = FakeMarket()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        market.items = (0..<5).map { i in
+            MarketListing(id: "l\(i)", title: "item \(i)", details: "", price: 1, category: .book, condition: .good, courseCode: nil,
+                          contact: "@x", photoPaths: [], isSold: false, createdAt: now.addingTimeInterval(Double(-i * 60)), isMine: false)
+        }
+        market.pageLimit = 2
+        let model = MarketViewModel(service: market, hub: hub, schedule: MockScheduleRepository(), pageSize: 2)
+        await model.load()
+        #expect(model.listings.map(\.id) == ["l0", "l1"] && model.hasMore)
+        await model.loadMoreIfNeeded(after: model.listings[0])  // not the last item: ignored
+        #expect(model.listings.count == 2)
+        await model.loadMoreIfNeeded(after: model.listings[1])
+        await model.loadMoreIfNeeded(after: model.listings[3])
+        #expect(model.listings.map(\.id) == ["l0", "l1", "l2", "l3", "l4"])
+        #expect(model.hasMore == false)
+    }
+
     @Test func publishValidatesThenInserts() async {
         let hub = FakeHub()
         hub.user = "u1"
@@ -86,7 +111,7 @@ final class FakeCommunity: CommunityService, @unchecked Sendable {
     }
     func reviews(for lecturer: Lecturer) async throws -> [LecturerReview] { [] }
     func rate(_ lecturer: Lecturer, scores: LecturerScores, courseCode: CourseCode?, comment: String) async throws {}
-    func posts(courseCode: CourseCode?) async throws -> [CommunityPost] { feed }
+    func posts(courseCode: CourseCode?, before: Date?) async throws -> [CommunityPost] { feed }
     func publish(_ body: String, courseCode: CourseCode?) async throws -> CommunityPost {
         CommunityPost(id: "p\(feed.count)", courseCode: courseCode, body: body, createdAt: Date(), isMine: true)
     }

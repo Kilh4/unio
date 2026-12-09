@@ -9,14 +9,30 @@ public struct HubSpace: Hashable, Sendable, Codable, Identifiable {
     /// Only returned to members; share it to invite classmates or the lecturer.
     public let joinCode: String
     public let createdBy: String
+    /// Open course library (one per course code, anyone can join). It has no owner: whoever opened it first
+    /// gets no extra rights, so only uploaders can delete their own items.
+    public let isLibrary: Bool
 
-    public init(id: String, courseCode: CourseCode, title: String, term: String, joinCode: String, createdBy: String) {
+    public init(id: String, courseCode: CourseCode, title: String, term: String, joinCode: String, createdBy: String,
+                isLibrary: Bool = false) {
         self.id = id
         self.courseCode = courseCode
         self.title = title
         self.term = term
         self.joinCode = joinCode
         self.createdBy = createdBy
+        self.isLibrary = isLibrary
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, courseCode, title, term, joinCode, createdBy, isLibrary }
+
+    // Spaces cached before `isLibrary` existed decode as private spaces.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), courseCode: try c.decode(CourseCode.self, forKey: .courseCode),
+                  title: try c.decode(String.self, forKey: .title), term: try c.decode(String.self, forKey: .term),
+                  joinCode: try c.decode(String.self, forKey: .joinCode), createdBy: try c.decode(String.self, forKey: .createdBy),
+                  isLibrary: try c.decodeIfPresent(Bool.self, forKey: .isLibrary) ?? false)
     }
 }
 
@@ -176,7 +192,8 @@ public protocol CommunityService: Sendable {
     func lecturerSummaries() async throws -> [String: LecturerSummary]
     func reviews(for lecturer: Lecturer) async throws -> [LecturerReview]
     func rate(_ lecturer: Lecturer, scores: LecturerScores, courseCode: CourseCode?, comment: String) async throws
-    func posts(courseCode: CourseCode?) async throws -> [CommunityPost]
+    /// Newest first, one page at a time: pass the last post's `createdAt` as `before` for the next page.
+    func posts(courseCode: CourseCode?, before: Date?) async throws -> [CommunityPost]
     func publish(_ body: String, courseCode: CourseCode?) async throws -> CommunityPost
     func deletePost(_ post: CommunityPost) async throws
     func reportPost(_ post: CommunityPost) async throws
@@ -278,7 +295,8 @@ public struct MarketDraft: Sendable, Equatable {
 }
 
 public protocol MarketService: Sendable {
-    func listings() async throws -> [MarketListing]
+    /// Newest first, one page at a time: pass the last listing's `createdAt` as `before` for the next page.
+    func listings(before: Date?) async throws -> [MarketListing]
     /// Short-lived URLs for listing photos, keyed by storage path.
     func photoURLs(for paths: [String]) async throws -> [String: URL]
     func createListing(_ draft: MarketDraft) async throws -> MarketListing

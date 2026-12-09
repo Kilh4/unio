@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UnioDomain
 
 @MainActor
 @Observable
@@ -10,8 +11,10 @@ public final class SettingsModel {
 
     public var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) } }
     public var faceIDLock: Bool { didSet { defaults.set(faceIDLock, forKey: Keys.faceID) } }
-    public var lectureReminderMinutes: Int { didSet { defaults.set(lectureReminderMinutes, forKey: Keys.lectureLead) } }
-    public var onlineClassReminderMinutes: Int { didSet { defaults.set(onlineClassReminderMinutes, forKey: Keys.onlineLead) } }
+    /// Which alerts to send, lead times and quiet hours. Stored as JSON.
+    public var notifications: NotificationPreferences {
+        didSet { defaults.set(try? JSONEncoder().encode(notifications), forKey: Keys.notifications) }
+    }
     public var showHijri: Bool { didSet { defaults.set(showHijri, forKey: Keys.hijri) } }
     public var westernDigits: Bool { didSet { defaults.set(westernDigits, forKey: Keys.digits) } }
     /// Which Google feeds to read once connected (both read-only).
@@ -23,13 +26,18 @@ public final class SettingsModel {
     public var themeID: String { didSet { defaults.set(themeID, forKey: Keys.theme) } }
     /// Animated intro when the app opens.
     public var animatedIntro: Bool { didSet { defaults.set(animatedIntro, forKey: Keys.intro) } }
+    /// The student's university (`University.id`). Existing installs default to Al-Asala.
+    public var universityID: String { didSet { defaults.set(universityID, forKey: Keys.university) } }
+    /// Set when onboarding finishes. Needed for universities without portal sync (no SIS session to detect).
+    public var onboardingCompleted: Bool { didSet { defaults.set(onboardingCompleted, forKey: Keys.onboarded) } }
+
+    public var university: University { UniversityCatalog.university(id: universityID) }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         appearance = Appearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
         faceIDLock = defaults.object(forKey: Keys.faceID) as? Bool ?? true
-        lectureReminderMinutes = defaults.object(forKey: Keys.lectureLead) as? Int ?? 15
-        onlineClassReminderMinutes = defaults.object(forKey: Keys.onlineLead) as? Int ?? 10
+        notifications = Self.loadNotifications(from: defaults)
         showHijri = defaults.bool(forKey: Keys.hijri)
         westernDigits = defaults.bool(forKey: Keys.digits)
         googleGmail = defaults.object(forKey: Keys.gmail) as? Bool ?? true
@@ -37,13 +45,17 @@ public final class SettingsModel {
         liveActivities = defaults.object(forKey: Keys.live) as? Bool ?? true
         themeID = defaults.string(forKey: Keys.theme) ?? "crimson"
         animatedIntro = defaults.object(forKey: Keys.intro) as? Bool ?? true
+        universityID = defaults.string(forKey: Keys.university) ?? UniversityCatalog.alasala.id
+        onboardingCompleted = defaults.bool(forKey: Keys.onboarded)
     }
 
     public enum Keys {
         public static let appearance = "settings.appearance"
         public static let faceID = "settings.faceID"
-        public static let lectureLead = "settings.lectureLead"
-        public static let onlineLead = "settings.onlineLead"
+        public static let notifications = NotificationPreferences.storageKey
+        /// Older builds stored the two lead times on their own; read once to migrate.
+        static let legacyLectureLead = "settings.lectureLead"
+        static let legacyOnlineLead = "settings.onlineLead"
         public static let hijri = "settings.hijri"
         public static let digits = "settings.westernDigits"
         public static let gmail = "settings.google.gmail"
@@ -51,6 +63,20 @@ public final class SettingsModel {
         public static let live = "settings.liveActivities"
         public static let theme = "settings.theme"
         public static let intro = "settings.animatedIntro"
+        public static let university = University.storageKey
+        public static let onboarded = "settings.onboardingCompleted"
+    }
+
+    /// Reads the saved preferences without creating a model (used by background work and the notification delegate).
+    nonisolated public static func loadNotifications(from defaults: UserDefaults = .standard) -> NotificationPreferences {
+        if let data = defaults.data(forKey: Keys.notifications),
+           let stored = try? JSONDecoder().decode(NotificationPreferences.self, from: data) {
+            return stored
+        }
+        var migrated = NotificationPreferences()
+        if let lead = defaults.object(forKey: Keys.legacyLectureLead) as? Int { migrated.lectureLeadMinutes = lead }
+        if let lead = defaults.object(forKey: Keys.legacyOnlineLead) as? Int { migrated.onlineLeadMinutes = lead }
+        return migrated
     }
 
     /// Libraries shipped in the app (shown in About, with licences).

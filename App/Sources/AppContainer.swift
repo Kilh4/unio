@@ -127,7 +127,8 @@ final class AppContainer {
             let hubHTTP = PoliteHTTPClient(base: URLSessionHTTPClient(session: URLSession(configuration: hubConfiguration)),
                                            allowlist: HostAllowlist(hosts: [hubConfig.host]),
                                            limiter: RateLimiter(minimumInterval: .milliseconds(100)))
-            let supabase = SupabaseHub(config: hubConfig, http: hubHTTP, credentials: credentials, clock: clock)
+            let supabase = SupabaseHub(config: hubConfig, http: hubHTTP, credentials: credentials, clock: clock,
+                                       universityID: { AppContainer.currentUniversity.id })
             self.hub = supabase
             self.community = supabase
             self.market = supabase
@@ -179,6 +180,11 @@ final class AppContainer {
     }
 
     static let sisURL = URL(string: "https://sis.alasala.edu.sa")!
+
+    /// The university chosen at onboarding (stored by `SettingsModel`). Safe to read from any thread.
+    nonisolated static var currentUniversity: University {
+        UniversityCatalog.university(id: UserDefaults.standard.string(forKey: University.storageKey))
+    }
 
     func logout() async {
         await googleAuth?.signOut()

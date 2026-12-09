@@ -35,6 +35,23 @@ struct NetworkingTests {
         #expect(await mock.requests.count == 3)
     }
 
+    @Test func backoffIsJitteredWithinUpperHalf() {
+        let low = PoliteHTTPClient(base: MockHTTPClient { _ in MockHTTPClient.ok("") }, baseDelay: .seconds(2), random: { 0 })
+        let high = PoliteHTTPClient(base: MockHTTPClient { _ in MockHTTPClient.ok("") }, baseDelay: .seconds(2), random: { 1 })
+        #expect(low.delay(forAttempt: 1, retryAfter: nil) == .seconds(1))
+        #expect(high.delay(forAttempt: 1, retryAfter: nil) == .seconds(2))
+        #expect(low.delay(forAttempt: 3, retryAfter: nil) == .seconds(4))
+        #expect(high.delay(forAttempt: 3, retryAfter: nil) == .seconds(8))
+    }
+
+    @Test func retryAfterIsHonouredAndCapped() {
+        let client = PoliteHTTPClient(base: MockHTTPClient { _ in MockHTTPClient.ok("") }, maxRetryAfter: .seconds(30))
+        let response = HTTPResponse(status: 429, finalURL: nil, headers: ["Retry-After": "7"], body: Data())
+        #expect(PoliteHTTPClient.retryAfter(response) == .seconds(7))
+        #expect(client.delay(forAttempt: 1, retryAfter: .seconds(7)) == .seconds(7))
+        #expect(client.delay(forAttempt: 1, retryAfter: .seconds(600)) == .seconds(30))
+    }
+
     @Test func rateLimiterSpacesRequests() async throws {
         let limiter = RateLimiter(minimumInterval: .milliseconds(50))
         let start = ContinuousClock.now
@@ -47,6 +64,12 @@ struct NetworkingTests {
     @Test func formEncoding() {
         let request = HTTPRequest.form(url: sis, fields: [("year_sem", "26"), ("q", "a b&c")])
         #expect(String(decoding: request.body!, as: UTF8.self) == "year_sem=26&q=a%20b%26c")
+    }
+
+    /// A literal `+` would be read as a space by the SIS, so passwords containing it must be escaped.
+    @Test func formEncodingEscapesPlusAndReservedCharacters() {
+        let body = HTTPRequest.formEncoded([("password", "a+b=c;d/é?#")])
+        #expect(body == "password=a%2Bb%3Dc%3Bd%2F%C3%A9%3F%23")
     }
 }
 

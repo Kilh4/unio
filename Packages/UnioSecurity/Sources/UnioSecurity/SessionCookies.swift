@@ -21,11 +21,17 @@ public struct SessionCookieVault: Sendable {
 
     /// Saves only cookies for the SIS host; anything else is dropped.
     public func save(_ cookies: [HTTPCookie]) throws {
-        let stored = cookies.filter { $0.domain.hasSuffix(Self.allowedDomain) }.map {
+        let stored = cookies.filter { Self.isSISDomain($0.domain) }.map {
             StoredCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path,
                          expires: $0.expiresDate, isSecure: $0.isSecure)
         }
         try store.set(try JSONEncoder().encode(stored), for: .sisSessionCookies)
+    }
+
+    /// Exact host or a `.sis.alasala.edu.sa` domain cookie; a plain suffix check would also accept `evilsis.alasala.edu.sa`.
+    static func isSISDomain(_ domain: String) -> Bool {
+        let host = domain.lowercased().hasPrefix(".") ? String(domain.lowercased().dropFirst()) : domain.lowercased()
+        return host == allowedDomain || host.hasSuffix("." + allowedDomain)
     }
 
     public func load() throws -> [HTTPCookie] {
