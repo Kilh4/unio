@@ -48,8 +48,13 @@ public final class HubViewModel {
         return registeredCourses.filter { !existing.contains($0.code) }
     }
 
+    /// Mirrors the database rules: uploaders manage their own items; the owner of a private space manages all of it.
+    /// Open course libraries have no owner, so the first student to open one gets no extra rights.
     public func canModerate(_ resource: HubResource) -> Bool {
-        resource.uploadedBy == userID || selectedSpace?.createdBy == userID
+        guard let userID else { return false }
+        if resource.uploadedBy == userID { return true }
+        guard let space = selectedSpace else { return false }
+        return !space.isLibrary && space.createdBy == userID
     }
 
     // MARK: Auth

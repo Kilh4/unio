@@ -65,6 +65,12 @@ struct NetworkingTests {
         let request = HTTPRequest.form(url: sis, fields: [("year_sem", "26"), ("q", "a b&c")])
         #expect(String(decoding: request.body!, as: UTF8.self) == "year_sem=26&q=a%20b%26c")
     }
+
+    /// A literal `+` would be read as a space by the SIS, so passwords containing it must be escaped.
+    @Test func formEncodingEscapesPlusAndReservedCharacters() {
+        let body = HTTPRequest.formEncoded([("password", "a+b=c;d/é?#")])
+        #expect(body == "password=a%2Bb%3Dc%3Bd%2F%C3%A9%3F%23")
+    }
 }
 
 final class Counter: @unchecked Sendable {

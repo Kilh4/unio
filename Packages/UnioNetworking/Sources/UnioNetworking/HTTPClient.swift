@@ -22,13 +22,21 @@ public struct HTTPRequest: Sendable, Hashable {
 
     /// Form-encoded POST: read-only filter forms (e.g. selecting a semester) and the user-initiated SIS login.
     public static func form(url: URL, fields: [(String, String)]) -> HTTPRequest {
-        var components = URLComponents()
-        components.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
-        let body = (components.percentEncodedQuery ?? "").data(using: .utf8)
+        let body = Data(formEncoded(fields).utf8)
         return HTTPRequest(url: url, method: .post,
                            headers: ["Content-Type": "application/x-www-form-urlencoded",
                                      "X-Requested-With": "XMLHttpRequest"],
                            body: body)
+    }
+
+    /// `application/x-www-form-urlencoded` body. URLComponents leaves `+` (and `;`, `/`, `?`) unescaped, and a server
+    /// reads a bare `+` as a space, so a password such as `a+b` would arrive as `a b`. Only RFC 3986 unreserved
+    /// characters stay literal here.
+    public static func formEncoded(_ fields: [(String, String)]) -> String {
+        var unreserved = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        unreserved.insert(charactersIn: "-._~")
+        func escape(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "" }
+        return fields.map { "\(escape($0.0))=\(escape($0.1))" }.joined(separator: "&")
     }
 }
 

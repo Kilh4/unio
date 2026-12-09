@@ -67,11 +67,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             await NotificationActions.markRead(id: id)
         case .join, .openLink:
             let key = action == .join ? "join" : "link"
-            guard let link = info[key] as? String, let url = URL(string: link) else { return }
+            guard let link = info[key] as? String, let url = URL(string: link), url.scheme?.lowercased() == "https" else { return }
             await MainActor.run { UIApplication.shared.open(url) }
         case nil:
             // Plain tap: an online class opens its meeting, everything else opens its screen.
-            if let link = info["join"] as? String, let url = URL(string: link) {
+            if let link = info["join"] as? String, let url = URL(string: link), url.scheme?.lowercased() == "https" {
                 await MainActor.run { UIApplication.shared.open(url) }
             } else if let raw = info["route"] as? String, let route = NotificationRoute(rawValue: raw) {
                 await MainActor.run { NotificationRouter.shared.route = route }
