@@ -14,7 +14,8 @@ extension SupabaseHub: CommunityService {
 
     public func lecturers() async throws -> [Lecturer] {
         let response = try await call(.get, "rest/v1/lecturers", query: [
-            ("select", "id,name,department,email,phone,office,office_hours"), ("order", "name.asc"), ("limit", "1000"),
+            ("select", "id,name,department,email,phone,office,office_hours"), ("university_id", "eq.\(universityID())"),
+            ("order", "name.asc"), ("limit", "1000"),
         ])
         return try decode([LecturerRow].self, response).map(\.domain)
     }
@@ -33,6 +34,7 @@ extension SupabaseHub: CommunityService {
         let response: HTTPResponse
         if lecturer.id.isEmpty {
             fields["created_by"] = user
+            fields["university_id"] = universityID()
             response = try await call(.post, "rest/v1/lecturers", json: fields, headers: ["Prefer": "return=representation"])
         } else {
             fields["updated_at"] = ISO8601DateFormatter().string(from: clock.now)
@@ -48,7 +50,7 @@ extension SupabaseHub: CommunityService {
     }
 
     public func lecturerSummaries() async throws -> [String: LecturerSummary] {
-        let response = try await call(.post, "rest/v1/rpc/lecturer_summaries", json: [String: String]())
+        let response = try await call(.post, "rest/v1/rpc/university_lecturer_summaries", json: ["p_university": universityID()])
         let rows = try decode([SummaryRow].self, response)
         return Dictionary(uniqueKeysWithValues: rows.map {
             ($0.lecturer_id, LecturerSummary(lecturerID: $0.lecturer_id, count: $0.ratings, explanation: $0.explanation,
@@ -89,9 +91,10 @@ extension SupabaseHub: CommunityService {
         let is_mine: Bool?
     }
 
-    public func posts(courseCode: CourseCode?) async throws -> [CommunityPost] {
-        let response = try await call(.post, "rest/v1/rpc/community_feed",
-                                      json: ["p_course_code": courseCode?.rawValue] as [String: String?])
+    public func posts(courseCode: CourseCode?, before: Date?) async throws -> [CommunityPost] {
+        var args: [String: String?] = ["p_university": universityID(), "p_course_code": courseCode?.rawValue]
+        if let before { args["p_before"] = Self.cursor(before) }
+        let response = try await call(.post, "rest/v1/rpc/community_feed", json: args)
         return try decode([PostRow].self, response).map {
             CommunityPost(id: $0.id, courseCode: $0.course_code.map(CourseCode.init), body: $0.body,
                           createdAt: Self.parseDate($0.created_at) ?? Date(timeIntervalSince1970: 0), isMine: $0.is_mine ?? false)
@@ -101,7 +104,7 @@ extension SupabaseHub: CommunityService {
     public func publish(_ body: String, courseCode: CourseCode?) async throws -> CommunityPost {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= 1000 else { throw HubError.server("check") }
-        let fields: [String: String?] = ["body": text, "course_code": courseCode?.rawValue]
+        let fields: [String: String?] = ["body": text, "course_code": courseCode?.rawValue, "university_id": universityID()]
         let response = try await call(.post, "rest/v1/posts", query: [("select", "id,course_code,body,created_at")], json: fields,
                                       headers: ["Prefer": "return=representation"])
         guard let row = try decode([PostRow].self, response).first else { throw HubError.server("publish") }
@@ -124,7 +127,7 @@ extension UnavailableHub: CommunityService {
     public func lecturerSummaries() async throws -> [String: LecturerSummary] { [:] }
     public func reviews(for lecturer: Lecturer) async throws -> [LecturerReview] { [] }
     public func rate(_ lecturer: Lecturer, scores: LecturerScores, courseCode: CourseCode?, comment: String) async throws { throw HubError.notConfigured }
-    public func posts(courseCode: CourseCode?) async throws -> [CommunityPost] { [] }
+    public func posts(courseCode: CourseCode?, before: Date?) async throws -> [CommunityPost] { [] }
     public func publish(_ body: String, courseCode: CourseCode?) async throws -> CommunityPost { throw HubError.notConfigured }
     public func deletePost(_ post: CommunityPost) async throws { throw HubError.notConfigured }
     public func reportPost(_ post: CommunityPost) async throws { throw HubError.notConfigured }

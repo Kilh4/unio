@@ -30,22 +30,45 @@ public actor RateLimiter {
 }
 
 /// Decorates an `HTTPClient` with: host allowlist, rate limiting, in-flight coalescing,
-/// exponential backoff for transient failures, and session-expiry detection.
+/// exponential backoff with jitter for transient failures, `Retry-After` support, and session-expiry detection.
+///
+/// Jitter matters at scale: if a server hiccups for 100k phones at once, plain exponential backoff
+/// makes them all retry at the same instants. Spreading each wait randomly over [delay/2, delay]
+/// turns that spike into a gentle ramp.
 public actor PoliteHTTPClient: HTTPClient {
     private let base: any HTTPClient
     private let allowlist: HostAllowlist
     private let limiter: RateLimiter
     private let maxAttempts: Int
     private let baseDelay: Duration
+    private let maxRetryAfter: Duration
+    private let random: @Sendable () -> Double
     private var inFlight: [String: Task<HTTPResponse, any Error>] = [:]
 
     public init(base: any HTTPClient, allowlist: HostAllowlist = .sisOnly, limiter: RateLimiter = RateLimiter(),
-                maxAttempts: Int = 3, baseDelay: Duration = .seconds(2)) {
+                maxAttempts: Int = 3, baseDelay: Duration = .seconds(2), maxRetryAfter: Duration = .seconds(30),
+                random: @escaping @Sendable () -> Double = { Double.random(in: 0...1) }) {
         self.base = base
         self.allowlist = allowlist
         self.limiter = limiter
         self.maxAttempts = maxAttempts
         self.baseDelay = baseDelay
+        self.maxRetryAfter = maxRetryAfter
+        self.random = random
+    }
+
+    /// Wait before retry number `attempt` (1-based): the server's `Retry-After` when given (capped),
+    /// otherwise exponential backoff spread over its upper half.
+    nonisolated func delay(forAttempt attempt: Int, retryAfter: Duration?) -> Duration {
+        if let retryAfter { return min(retryAfter, maxRetryAfter) }
+        let ceiling = baseDelay * (1 << (attempt - 1))
+        return ceiling / 2 + ceiling / 2 * random()
+    }
+
+    /// Parses `Retry-After` in seconds (the HTTP-date form is rare for APIs and ignored).
+    static func retryAfter(_ response: HTTPResponse) -> Duration? {
+        let value = response.headers.first { $0.key.lowercased() == "retry-after" }?.value
+        return value.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }.map { .seconds(max(0, $0)) }
     }
 
     public func send(_ request: HTTPRequest) async throws -> HTTPResponse {
@@ -64,18 +87,23 @@ public actor PoliteHTTPClient: HTTPClient {
         while true {
             try Task.checkCancellation()
             try await limiter.waitForTurn()
+            var retryAfter: Duration?
             do {
                 let response = try await base.send(request)
                 if SessionExpiryDetector.isLoginRedirect(response) { throw NetworkError.sessionExpired }
                 switch response.status {
                 case 200..<300: return response
-                case 429: throw NetworkError.rateLimited
-                case 500..<600: throw NetworkError.http(status: response.status)
+                case 429:
+                    retryAfter = Self.retryAfter(response)
+                    throw NetworkError.rateLimited
+                case 500..<600:
+                    retryAfter = Self.retryAfter(response)
+                    throw NetworkError.http(status: response.status)
                 default: return response
                 }
             } catch let error as NetworkError where error.isRetryable && request.method == .get && attempt + 1 < maxAttempts {
                 attempt += 1
-                try await Task.sleep(for: baseDelay * (1 << (attempt - 1)))
+                try await Task.sleep(for: delay(forAttempt: attempt, retryAfter: retryAfter))
             }
         }
     }

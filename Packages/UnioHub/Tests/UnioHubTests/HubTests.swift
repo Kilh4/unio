@@ -134,14 +134,17 @@ import UnioSecurity
                 #expect(request.headers["Prefer"] == "resolution=merge-duplicates")
                 #expect(body.contains("\"explanation\":5") && body.contains("\"grading\":3") && body.contains("\"manner\":4"))
                 return MockHTTPClient.ok("")
-            case "/rest/v1/rpc/lecturer_summaries":
+            case "/rest/v1/rpc/university_lecturer_summaries":
+                #expect(String(decoding: request.body ?? Data(), as: UTF8.self).contains("\"p_university\":\"alasala\""))
                 return MockHTTPClient.ok(#"[{"lecturer_id":"l1","ratings":2,"explanation":4.5,"grading":3.0,"manner":4.0}]"#)
             case "/rest/v1/rpc/community_feed":
                 // Anonymous feed: the server answers `is_mine`, never the author's id.
                 #expect(request.method == .post)
+                #expect(String(decoding: request.body ?? Data(), as: UTF8.self).contains("\"p_university\":\"alasala\""))
                 return MockHTTPClient.ok(#"[{"id":"p1","course_code":"MATH202","body":"الاختبار انتقل","created_at":"2026-12-09T09:00:00Z","is_mine":true},{"id":"p2","course_code":null,"body":"hi","created_at":"2026-12-09T08:00:00Z","is_mine":false}]"#)
             case "/rest/v1/posts":
                 #expect(request.url.query?.contains("author_id") == false)
+                #expect(String(decoding: request.body ?? Data(), as: UTF8.self).contains("\"university_id\":\"alasala\""))
                 return MockHTTPClient.ok(#"[{"id":"p3","course_code":null,"body":"new","created_at":"2026-12-09T10:00:00Z"}]"#)
             default: return HTTPResponse(status: 404, finalURL: nil, headers: [:], body: Data())
             }
@@ -154,7 +157,7 @@ import UnioSecurity
         let summaries = try await hub.lecturerSummaries()
         #expect(summaries["l1"]?.count == 2)
         #expect(abs((summaries["l1"]?.average ?? 0) - 3.833) < 0.01)
-        let posts = try await hub.posts(courseCode: nil)
+        let posts = try await hub.posts(courseCode: nil, before: nil)
         #expect(posts.map(\.isMine) == [true, false])
         let published = try await hub.publish("new", courseCode: nil)
         #expect(published.isMine && published.id == "p3")

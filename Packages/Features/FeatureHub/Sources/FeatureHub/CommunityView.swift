@@ -31,6 +31,7 @@ public struct CommunityView: View {
                 }
                 ForEach(model.posts) { post in
                     PostRow(post: post)
+                        .task { await model.loadMorePostsIfNeeded(after: post) }
                         .swipeActions(edge: .trailing) {
                             if post.isMine {
                                 Button("احذف", role: .destructive) { pendingDelete = post }
@@ -61,7 +62,7 @@ public struct CommunityView: View {
                 Button { composing = true } label: { Label("منشور جديد", systemImage: "square.and.pencil") }
             }
         }
-        .overlay { if model.isBusy && model.posts.isEmpty { ProgressView() } }
+        .overlay { if model.isBusy && model.posts.isEmpty { SkeletonList(count: 5, rowHeight: 96).background(UnioBackground()) } }
         .overlay(alignment: .bottom) { CommunityToast(message: $model.message) }
         .refreshable { await model.loadPosts(courseCode: courseFilter) }
         .task(id: courseFilter) { await model.loadPosts(courseCode: courseFilter) }

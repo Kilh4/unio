@@ -1,5 +1,5 @@
 -- Security hardening after the OWASP review (docs/SECURITY_AUDIT.md). Each block names the finding it closes.
--- Safe to run once on top of migrations 01–07. Every statement is idempotent or guarded.
+-- Safe to run once on top of migrations 01–09. Every statement is idempotent or guarded.
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- F1 (High): the first student to open a course library became its owner and could delete
@@ -118,21 +118,25 @@ grant update (name, department, email, phone, office, office_hours, updated_by, 
 -- feed through community_feed(), which only says whether a post is mine.
 -- ─────────────────────────────────────────────────────────────────────────────
 revoke select, insert, update on public.posts from anon, authenticated;
-grant select (id, course_code, body, created_at) on public.posts to authenticated;
-grant insert (body, course_code) on public.posts to authenticated;
+grant select (id, course_code, body, created_at, university_id) on public.posts to authenticated;
+grant insert (body, course_code, university_id) on public.posts to authenticated;
 
-create or replace function public.community_feed(p_course_code text default null, p_limit int default 200)
+-- Same scoping and keyset paging the app used on the table: one university, optional course, 40 per page.
+create or replace function public.community_feed(p_university text, p_course_code text default null,
+                                                 p_before timestamptz default null, p_limit int default 40)
 returns table (id uuid, course_code text, body text, created_at timestamptz, is_mine boolean)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.course_code, p.body, p.created_at, p.author_id = (select auth.uid())
   from public.posts p
-  where (not p.is_hidden or p.author_id = (select auth.uid()))
+  where p.university_id = p_university
+    and (not p.is_hidden or p.author_id = (select auth.uid()))
     and (p_course_code is null or p.course_code = p_course_code)
+    and (p_before is null or p.created_at < p_before)
   order by p.created_at desc
-  limit least(greatest(coalesce(p_limit, 200), 1), 200);
+  limit least(greatest(coalesce(p_limit, 40), 1), 100);
 $$;
-revoke execute on function public.community_feed(text, int) from public, anon;
-grant execute on function public.community_feed(text, int) to authenticated;
+revoke execute on function public.community_feed(text, text, timestamptz, int) from public, anon;
+grant execute on function public.community_feed(text, text, timestamptz, int) to authenticated;
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- F5 (Medium, OWASP API4 — unrestricted resource consumption): no limit on how fast one account

@@ -79,6 +79,7 @@ targets:
         CFBundleDevelopmentRegion: ar
         CFBundleLocalizations: [ar, en]
         UILaunchScreen:
+          UIColorName: LaunchBackground
           UIImageRespectsSafeAreaInsets: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

@@ -28,12 +28,12 @@ begin
     (c, 'authenticated', 'authenticated', 'c@example.invalid');
 
   perform pg_temp.as_user(a);
-  select id into lib from public.open_course_space('ZZZ999', 'Test course');
+  select id into lib from public.open_university_course_space('alasala', 'ZZZ999', 'Test course');
   insert into public.spaces(course_code, title) values ('ZZZ998', 'Private group') returning id into priv;
   perform pg_temp.as_admin();
 
   perform pg_temp.as_user(b);
-  perform public.open_course_space('ZZZ999', 'Test course');
+  perform public.open_university_course_space('alasala', 'ZZZ999', 'Test course');
   insert into public.resources(space_id, kind, title, url) values (lib, 'link', 'Old exams', 'https://example.com') returning id into res;
   insert into public.lecturers(name, email, created_by, updated_by) values ('Dr Test Person', 'real@uni.example', b, b) returning id into lec;
   insert into public.posts(body) values ('anonymous question') returning id into post;
@@ -118,10 +118,10 @@ begin
     raise exception E'RLS security test FAILED (% issue(s) before the feed checks):\n - %\n - community_feed() missing',
       cardinality(failures), array_to_string(failures, E'\n - ');
   end if;
-  select count(*) into n from public.community_feed(null, 50) f where f.is_mine;
+  select count(*) into n from public.community_feed('alasala') f where f.is_mine;
   if n <> 0 then failures := array_append(failures, 'feed marks another student''s post as mine'::text); end if;
   insert into public.posts(body) values ('my post') returning id into post;
-  select count(*) into n from public.community_feed(null, 50) f where f.is_mine;
+  select count(*) into n from public.community_feed('alasala') f where f.is_mine;
   if n <> 1 then failures := array_append(failures, 'feed does not mark my own post'::text); end if;
   delete from public.posts where id = post;
   get diagnostics n = row_count;

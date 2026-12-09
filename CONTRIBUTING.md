@@ -51,10 +51,22 @@ scripts/test-packages.sh Packages/UnioHub    # one package
 | Store something offline | `UnioPersistence`: a GRDB migration and a `Local…Repository` |
 | Add a shared (multi-user) feature | SQL in `supabase/migrations/NNN_name.sql`, a protocol in `UnioDomain`, the REST calls in `UnioHub` (one file per feature) |
 | Add a screen | a `Feature…` package: `…ViewModel.swift` (testable on Linux) + `…View.swift` (iOS only) |
-| Wire it into the app | `App/Sources/AppContainer.swift` (services) and `RootView.swift` (navigation) |
+| Wire it into the app | `App/Sources/AppContainer.swift` (services) and `MainTabView.swift` (tabs and navigation) |
+| Add or change a notification | a rule in `UnioDomain/UseCases/NotificationPlanner.swift` with a test; actions in `App/Sources/NotificationScheduler.swift` |
 
 `scripts/check-architecture.sh` enforces the dependency rule in CI: features import only `UnioDomain`,
 `UnioCore` and `UnioDesignSystem`; only `UnioSecurity` touches the Keychain; the domain stays free of I/O.
+
+## Adding a university
+
+1. Add it to `UniversityCatalog.all` in `UnioDomain/Entities/University.swift` (id is a short lowercase slug)
+   and to the `universities` table with a new migration (same id). Run the `UniversityTests`.
+2. That alone gives its students the shared hub, Google and notifications.
+3. Portal sync is optional and per university: add a `Portal` case, a data source that implements
+   `SISDataSource` (selectors, parsers and anonymised fixtures, as in `UnioSIS`), its host in a
+   `HostAllowlist`, and choose it in `AppContainer` from `AppContainer.currentUniversity`. Read the
+   university's terms first, keep the same politeness rules (cache, 30-minute background limit,
+   clear User-Agent), and never send the password anywhere but the university's own host.
 
 ## Conventions
 

@@ -38,6 +38,7 @@ public struct MarketView: View {
                                 ListingCard(listing: listing, cover: listing.photoPaths.first.flatMap { model.photoURLs[$0] })
                             }
                             .buttonStyle(.plain)
+                            .task { await model.loadMoreIfNeeded(after: listing) }
                         }
                     }
                 }

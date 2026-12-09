@@ -11,6 +11,10 @@ public final class CommunityViewModel {
     public private(set) var summaries: [String: LecturerSummary] = [:]
     public private(set) var reviews: [LecturerReview] = []
     public private(set) var posts: [CommunityPost] = []
+    public private(set) var hasMorePosts = true
+    private var postsCourse: CourseCode?
+    private var isLoadingMore = false
+    private let pageSize: Int
     /// Instructor names from the student's own schedule, to suggest adding them.
     public private(set) var myInstructors: [String] = []
     public private(set) var myCourses: [CourseCode] = []
@@ -23,8 +27,9 @@ public final class CommunityViewModel {
     private let hub: any HubService
     private let schedule: any ScheduleRepository
 
-    public init(service: any CommunityService, hub: any HubService, schedule: any ScheduleRepository) {
+    public init(service: any CommunityService, hub: any HubService, schedule: any ScheduleRepository, pageSize: Int = 40) {
         self.service = service
+        self.pageSize = pageSize
         self.hub = hub
         self.schedule = schedule
     }
@@ -107,7 +112,23 @@ public final class CommunityViewModel {
     public func loadPosts(courseCode: CourseCode? = nil) async {
         await start()
         guard isSignedIn else { return }
-        await run { self.posts = try await self.service.posts(courseCode: courseCode) }
+        postsCourse = courseCode
+        await run {
+            let page = try await self.service.posts(courseCode: courseCode, before: nil)
+            self.posts = page
+            self.hasMorePosts = page.count >= self.pageSize
+        }
+    }
+
+    /// Call from the last visible post's `onAppear`: fetches the next page once.
+    public func loadMorePostsIfNeeded(after post: CommunityPost) async {
+        guard hasMorePosts, !isLoadingMore, post.id == posts.last?.id else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        guard let page = try? await service.posts(courseCode: postsCourse, before: post.createdAt) else { return }
+        let known = Set(posts.map(\.id))
+        posts.append(contentsOf: page.filter { !known.contains($0.id) })
+        hasMorePosts = page.count >= pageSize
     }
 
     public func publish(_ text: String, courseCode: CourseCode?) async -> Bool {

@@ -31,6 +31,29 @@ public struct SkeletonBlock: View {
     }
 }
 
+/// A column of skeleton rows shown while a list loads for the first time. Matches list row rhythm
+/// so the screen does not jump when the real rows arrive.
+public struct SkeletonList: View {
+    private let count: Int
+    private let rowHeight: CGFloat
+
+    public init(count: Int = 5, rowHeight: CGFloat = 72) {
+        self.count = count
+        self.rowHeight = rowHeight
+    }
+
+    public var body: some View {
+        VStack(spacing: UnioSpacing.sm) {
+            ForEach(0..<count, id: \.self) { _ in SkeletonBlock(height: rowHeight) }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, UnioSpacing.lg)
+        .padding(.top, UnioSpacing.lg)
+        .allowsHitTesting(false)
+        .transition(.opacity)
+    }
+}
+
 public struct EmptyStateView: View {
     private let title: LocalizedStringKey
     private let message: LocalizedStringKey

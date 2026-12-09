@@ -1,6 +1,6 @@
 # Security audit — December 2026
 
-Scope: the iOS app (all packages) and the Unio Hub backend (Supabase project `unio-hub`, migrations 01–07).
+Scope: the iOS app (all packages) and the Unio Hub backend (Supabase project `unio-hub`, migrations 01–09).
 The university SIS itself was **not** tested (no scanning, no load, no login attempts): it is not ours.
 
 ## Standards used
@@ -31,7 +31,7 @@ database inside a transaction that was aborted, so nothing was changed.
 | F9 | Low | MASVS-PLATFORM | A notification's "join" link was opened whatever its scheme. | Only `https` links open. |
 | F10 | Low | MASVS-STORAGE | SIS cookie filter used a bare suffix match (`evilsis.alasala.edu.sa` would pass). | Exact host or sub-domain match. |
 
-Migration `20261209000008_hub_security_hardening.sql` contains F1–F6; app changes contain F4 (client side), F7–F10.
+Migration `20261209000010_hub_security_hardening.sql` contains F1–F6; app changes contain F4 (client side), F7–F10.
 **The migration must be applied to the live project and a new build installed together**: the current build
 reads the community feed directly from `posts` and will show an error there until it is updated.
 
@@ -64,7 +64,7 @@ reads the community feed directly from `posts` and will show an error there unti
 
 ```bash
 ./scripts/test-rls.sh            # throwaway Postgres in Docker: stubs → all migrations → abuse tests
-./scripts/test-rls.sh --skip 000008   # shows the findings again without the fix
+./scripts/test-rls.sh --skip 000010  # shows the findings again without the fix
 ```
 
 CI runs the same script in the `rls` job. Add a check to `supabase/tests/rls_security_test.sql` with every new

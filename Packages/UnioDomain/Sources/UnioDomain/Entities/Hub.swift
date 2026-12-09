@@ -192,7 +192,8 @@ public protocol CommunityService: Sendable {
     func lecturerSummaries() async throws -> [String: LecturerSummary]
     func reviews(for lecturer: Lecturer) async throws -> [LecturerReview]
     func rate(_ lecturer: Lecturer, scores: LecturerScores, courseCode: CourseCode?, comment: String) async throws
-    func posts(courseCode: CourseCode?) async throws -> [CommunityPost]
+    /// Newest first, one page at a time: pass the last post's `createdAt` as `before` for the next page.
+    func posts(courseCode: CourseCode?, before: Date?) async throws -> [CommunityPost]
     func publish(_ body: String, courseCode: CourseCode?) async throws -> CommunityPost
     func deletePost(_ post: CommunityPost) async throws
     func reportPost(_ post: CommunityPost) async throws
@@ -294,7 +295,8 @@ public struct MarketDraft: Sendable, Equatable {
 }
 
 public protocol MarketService: Sendable {
-    func listings() async throws -> [MarketListing]
+    /// Newest first, one page at a time: pass the last listing's `createdAt` as `before` for the next page.
+    func listings(before: Date?) async throws -> [MarketListing]
     /// Short-lived URLs for listing photos, keyed by storage path.
     func photoURLs(for paths: [String]) async throws -> [String: URL]
     func createListing(_ draft: MarketDraft) async throws -> MarketListing

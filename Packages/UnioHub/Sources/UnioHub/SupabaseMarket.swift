@@ -20,24 +20,39 @@ extension SupabaseHub: MarketService {
                       isMine: row.seller_id == me)
     }
 
-    public func listings() async throws -> [MarketListing] {
-        let response = try await call(.get, "rest/v1/listings", query: [
-            ("select", Self.listingColumns), ("order", "is_sold.asc,created_at.desc"), ("limit", "300"),
-        ])
+    public func listings(before: Date?) async throws -> [MarketListing] {
+        var query: [(String, String)] = [
+            ("select", Self.listingColumns), ("university_id", "eq.\(universityID())"),
+            ("order", "created_at.desc"), ("limit", String(Self.pageSize)),
+        ]
+        if let before { query.append(("created_at", "lt.\(Self.cursor(before))")) }
+        let response = try await call(.get, "rest/v1/listings", query: query)
         let me = session?.userID
         return try decode([ListingRow].self, response).map { listing($0, me: me) }
     }
 
+    /// How long a signed photo URL lives. Long enough for the CDN to help; photos are public within the hub anyway.
+    static let photoURLLifetime: TimeInterval = 6 * 3600
+
     public func photoURLs(for paths: [String]) async throws -> [String: URL] {
         guard !paths.isEmpty else { return [:] }
+        let now = clock.now
+        var urls: [String: URL] = [:]
+        var missing: [String] = []
+        for path in paths {
+            if let cached = signedPhotos[path], cached.expires.timeIntervalSince(now) > 600 { urls[path] = cached.url }
+            else { missing.append(path) }
+        }
+        guard !missing.isEmpty else { return urls }
         struct Signed: Decodable { let path: String?; let signedURL: String? }
         let response = try await call(.post, "storage/v1/object/sign/market",
-                                      json: SignBatch(expiresIn: 3600, paths: Array(paths.prefix(200))))
-        var urls: [String: URL] = [:]
+                                      json: SignBatch(expiresIn: Int(Self.photoURLLifetime), paths: Array(missing.prefix(200))))
+        let expires = now.addingTimeInterval(Self.photoURLLifetime)
         for item in try decode([Signed].self, response) {
             guard let path = item.path, let signed = item.signedURL,
                   let url = URL(string: "storage/v1" + signed, relativeTo: config.url)?.absoluteURL else { continue }
             urls[path] = url
+            signedPhotos[path] = (url, expires)
         }
         return urls
     }
@@ -53,16 +68,19 @@ extension SupabaseHub: MarketService {
             for (index, photo) in draft.photos.enumerated() {
                 let path = "\(user)/\(listingID)/\(index).jpg"
                 _ = try await call(.post, "storage/v1/object/market/\(path)", body: photo,
-                                   headers: ["Content-Type": "image/jpeg", "x-upsert": "false"])
+                                   headers: ["Content-Type": "image/jpeg", "x-upsert": "false",
+                                             // Paths are never reused, so browsers and the CDN may keep photos for a week.
+                                             "cache-control": "max-age=604800"])
                 uploaded.append(path)
             }
             struct Row: Encodable {
                 let id: String, title: String, details: String, price: Double, category: String, condition: String
-                let course_code: String?, contact: String, photo_paths: [String]
+                let course_code: String?, contact: String, photo_paths: [String], university_id: String
             }
             let row = Row(id: listingID, title: draft.trimmedTitle, details: draft.details, price: (draft.price * 100).rounded() / 100,
                           category: draft.category.rawValue, condition: draft.condition.rawValue,
-                          course_code: draft.courseCode?.rawValue, contact: draft.trimmedContact, photo_paths: uploaded)
+                          course_code: draft.courseCode?.rawValue, contact: draft.trimmedContact, photo_paths: uploaded,
+                          university_id: universityID())
             let response = try await call(.post, "rest/v1/listings", query: [("select", Self.listingColumns)], json: row,
                                           headers: ["Prefer": "return=representation"])
             guard let created = try decode([ListingRow].self, response).first else { throw HubError.server("create listing") }
@@ -81,7 +99,10 @@ extension SupabaseHub: MarketService {
 
     public func deleteListing(_ listing: MarketListing) async throws {
         _ = try await call(.delete, "rest/v1/listings", query: [("id", "eq.\(listing.id)")])
-        for path in listing.photoPaths { _ = try? await call(.delete, "storage/v1/object/market/\(path)") }
+        for path in listing.photoPaths {
+            _ = try? await call(.delete, "storage/v1/object/market/\(path)")
+            signedPhotos[path] = nil
+        }
     }
 
     public func reportListing(_ listing: MarketListing) async throws {
@@ -90,7 +111,7 @@ extension SupabaseHub: MarketService {
 }
 
 extension UnavailableHub: MarketService {
-    public func listings() async throws -> [MarketListing] { [] }
+    public func listings(before: Date?) async throws -> [MarketListing] { [] }
     public func photoURLs(for paths: [String]) async throws -> [String: URL] { [:] }
     public func createListing(_ draft: MarketDraft) async throws -> MarketListing { throw HubError.notConfigured }
     public func setSold(_ listing: MarketListing, _ sold: Bool) async throws { throw HubError.notConfigured }
