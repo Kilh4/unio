@@ -23,6 +23,9 @@ struct RootView: View {
             switch state.phase {
             case .onboarding:
                 OnboardingView(model: OnboardingModel(), onCookies: state.sessionCaptured,
+                               onLogin: { username, password, remember in
+                                   await state.signInToSIS(username: username, password: password, remember: remember)
+                               },
                                onRequestPermissions: { await NotificationScheduler.requestAuthorization() },
                                onFinish: state.finishOnboarding)
             case .locked:
@@ -37,10 +40,17 @@ struct RootView: View {
         .animation(UnioMotion.smooth, value: state.phase)
         .sheet(isPresented: $state.showSISLogin) {
             NavigationStack {
-                SISLoginWebView(onSession: state.sessionCaptured)
-                    .navigationTitle("تسجيل دخول SIS")
-                    .navigationBarTitleDisplayMode(.inline)
+                ScrollView {
+                    SISLoginForm(onDark: false, onSubmit: { username, password, remember in
+                        await state.signInToSIS(username: username, password: password, remember: remember)
+                    })
+                    .padding(UnioSpacing.lg)
+                }
+                .background(UnioBackground())
+                .navigationTitle("تسجيل دخول SIS")
+                .navigationBarTitleDisplayMode(.inline)
             }
+            .presentationDetents([.large])
         }
     }
 }
@@ -103,10 +113,9 @@ struct MainTabView: View {
 
 
             NavigationStack {
-                GradesView(model: GradesViewModel(transcript: container.transcriptRepository, schedule: container.scheduleRepository))
-                    .navigationTitle("الدرجات")
+                HubView(model: HubViewModel(hub: container.hub, schedule: container.scheduleRepository), currentTerm: "")
             }
-            .tabItem { Label("الدرجات", systemSymbol: .chartBarFill) }
+            .tabItem { Label("المواد", systemSymbol: .booksVerticalFill) }
 
             NavigationStack {
                 List {
@@ -124,16 +133,16 @@ struct MainTabView: View {
                         }
                     } label: { Label("الاختبارات", systemSymbol: .pencilAndListClipboard) }
                     NavigationLink {
-                        HubView(model: HubViewModel(hub: container.hub, schedule: container.scheduleRepository),
-                                currentTerm: "")
-                    } label: { Label("مساحة المواد", systemSymbol: .person3Fill) }
+                        GradesView(model: GradesViewModel(transcript: container.transcriptRepository, schedule: container.scheduleRepository))
+                            .navigationTitle("الدرجات")
+                    } label: { Label("الدرجات والمعدل", systemSymbol: .chartBarFill) }
                     NavigationLink {
                         FinanceView(model: FinanceViewModel(repository: container.financeRepository)).navigationTitle("المالية")
                     } label: { Label("المالية", systemSymbol: .creditcardFill) }
                     NavigationLink { CoursesView(model: CoursesViewModel(schedule: container.scheduleRepository,
                                                                          attendance: container.attendanceRepository,
                                                                          clock: container.clock, calendar: container.calendar))
-                        .navigationTitle("مقرراتي") } label: { Label("مقرراتي", systemSymbol: .booksVerticalFill) }
+                        .navigationTitle("مقرراتي") } label: { Label("مقرراتي والغياب", systemSymbol: .personCropCircleBadgeCheckmark) }
                     NavigationLink { SettingsView(model: state.settings,
                                                   google: state.isGoogleAvailable ? .init(
                                                       isConnected: state.isGoogleConnected,

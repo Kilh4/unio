@@ -25,6 +25,8 @@ final class AppContainer {
     let database: UnioDatabase
     let cookieStorage: HTTPCookieStorage
     let sis: any SISDataSource
+    /// Native SIS sign-in on the raw SIS session (same cookie jar, no login-redirect detection).
+    let sisLogin: SISLoginService
     let sync: SyncEngine
     /// Present only when this build has a Google OAuth client ID (Info.plist `UNIO_GOOGLE_CLIENT_ID`).
     let googleAuth: GoogleAuthService?
@@ -74,8 +76,8 @@ final class AppContainer {
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
         // The SIS session never talks to anything but the SIS host.
-        let http = PoliteHTTPClient(base: URLSessionHTTPClient(session: URLSession(configuration: configuration)),
-                                    allowlist: .sisOnly)
+        let sisRaw = URLSessionHTTPClient(session: URLSession(configuration: configuration))
+        let http = PoliteHTTPClient(base: sisRaw, allowlist: .sisOnly)
         let sis = SISWebDataSource(client: http)
 
         // Google: a separate ephemeral session with no cookies and a Google-only allowlist.
@@ -112,6 +114,7 @@ final class AppContainer {
         self.database = database
         self.cookieStorage = cookieStorage
         self.sis = sis
+        self.sisLogin = SISLoginService(client: sisRaw)
         self.sync = SyncEngine(remote: sis, finance: sis, database: database, now: { clock.now })
         if let hubConfig = HubConfig.fromBundle() {
             let hubConfiguration = URLSessionConfiguration.ephemeral
@@ -136,6 +139,37 @@ final class AppContainer {
         try? cookieVault.save(cookies)
         cookies.forEach(cookieStorage.setCookie)
     }
+
+    /// Signs in natively, stores the verified session cookies, and (optionally) the credentials in the Keychain.
+    func signInToSIS(username: String, password: String, remember: Bool) async throws(SISLoginService.LoginError) {
+        try await sisLogin.login(username: username, password: password)
+        let cookies = cookieStorage.cookies(for: Self.sisURL) ?? []
+        try? cookieVault.save(cookies)
+        if remember, let data = try? JSONEncoder().encode(SISCredentials(username: username, password: password)) {
+            try? credentials.set(data, for: .sisPassword)
+        } else {
+            try? credentials.remove(.sisPassword)
+        }
+    }
+
+    var hasSavedSISCredentials: Bool { (try? credentials.data(for: .sisPassword)) != nil }
+
+    /// Silent re-login with Keychain credentials when the SIS session expired. Wrong password → forget it.
+    func reloginIfPossible() async -> Bool {
+        guard let data = try? credentials.data(for: .sisPassword),
+              let saved = try? JSONDecoder().decode(SISCredentials.self, from: data) else { return false }
+        do {
+            try await signInToSIS(username: saved.username, password: saved.password, remember: true)
+            return true
+        } catch .invalidCredentials {
+            try? credentials.remove(.sisPassword)
+            return false
+        } catch {
+            return false
+        }
+    }
+
+    static let sisURL = URL(string: "https://sis.alasala.edu.sa")!
 
     func logout() async {
         await googleAuth?.signOut()

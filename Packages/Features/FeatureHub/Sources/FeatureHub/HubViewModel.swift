@@ -121,6 +121,34 @@ public final class HubViewModel {
         }
     }
 
+    /// Opens (and joins) the shared library of a course: one per course code for every student and lecturer.
+    @discardableResult
+    public func openCourse(code: CourseCode, title: String) async -> HubSpace? {
+        selectedSpace = nil
+        resources = []
+        var opened: HubSpace?
+        await run {
+            let space = try await self.hub.openCourseSpace(code: code, title: title)
+            if !self.spaces.contains(where: { $0.id == space.id }) { self.spaces.append(space) }
+            self.selectedSpace = space
+            self.resources = try await self.hub.resources(in: space)
+            opened = space
+        }
+        return opened
+    }
+
+    /// Any course by code (e.g. to grab past exams of a course you'll take next term).
+    public func normalizedCode(_ text: String) -> CourseCode? {
+        let raw = text.uppercased().filter { $0.isLetter || $0.isNumber }
+        guard raw.range(of: "^[A-Z]{2,5}[0-9]{3}$", options: .regularExpression) != nil else { return nil }
+        return CourseCode(raw)
+    }
+
+    /// Sections shown on a course page, in study order.
+    public static let libraryOrder: [HubResource.Kind] = [.pastWork, .book, .reference, .recording, .file, .link]
+
+    public var groupLinks: [HubResource] { resources.filter { $0.kind == .group } }
+
     public func leave(_ space: HubSpace) async {
         await run {
             try await self.hub.leaveSpace(space)
@@ -202,8 +230,8 @@ public final class HubViewModel {
 
     static func describe(_ error: HubError) -> String {
         switch error {
-        case .notConfigured: "مساحة المواد غير مفعّلة في هذي النسخة"
-        case .notSignedIn: "سجّل دخولك لمساحة المواد"
+        case .notConfigured: "مكتبة المواد غير مفعّلة في هذي النسخة"
+        case .notSignedIn: "سجّل دخولك لمكتبة المواد"
         case .invalidCode: "الكود غير صحيح"
         case .fileTooLarge: "الملف أكبر من 50 ميجا. للمحاضرات المسجلة شارك رابط (يوتيوب/درايف)."
         case .forbidden: "ما عندك صلاحية لهذا"
@@ -220,6 +248,7 @@ public final class HubViewModel {
         case .pastWork: "أولدات"
         case .reference: "مرجع"
         case .note: "ملاحظة"
+        case .group: "قروب المادة"
         }
     }
 }

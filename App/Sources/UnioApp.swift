@@ -10,12 +10,21 @@ struct UnioApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var state = AppState()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showIntro = true
 
     var body: some Scene {
         WindowGroup {
-            RootView(state: state)
-                .preferredColorScheme(state.settings.appearance.colorScheme)
-                .tint(UnioColor.brand)
+            ZStack {
+                RootView(state: state)
+                    .tint(UnioColor.brand)
+                    .id(state.settings.themeID)
+                if showIntro && state.settings.animatedIntro {
+                    UnioIntroView { showIntro = false }
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
+            .preferredColorScheme(state.settings.appearance.colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

@@ -19,6 +19,10 @@ public final class SettingsModel {
     public var googleClassroom: Bool { didSet { defaults.set(googleClassroom, forKey: Keys.classroom) } }
     /// Start a Live Activity automatically when a lecture is about to begin.
     public var liveActivities: Bool { didSet { defaults.set(liveActivities, forKey: Keys.live) } }
+    /// Colour theme id (`UnioTheme.rawValue`), read by the design system.
+    public var themeID: String { didSet { defaults.set(themeID, forKey: Keys.theme) } }
+    /// Animated intro when the app opens.
+    public var animatedIntro: Bool { didSet { defaults.set(animatedIntro, forKey: Keys.intro) } }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -31,6 +35,8 @@ public final class SettingsModel {
         googleGmail = defaults.object(forKey: Keys.gmail) as? Bool ?? true
         googleClassroom = defaults.object(forKey: Keys.classroom) as? Bool ?? true
         liveActivities = defaults.object(forKey: Keys.live) as? Bool ?? true
+        themeID = defaults.string(forKey: Keys.theme) ?? "crimson"
+        animatedIntro = defaults.object(forKey: Keys.intro) as? Bool ?? true
     }
 
     public enum Keys {
@@ -43,6 +49,8 @@ public final class SettingsModel {
         public static let gmail = "settings.google.gmail"
         public static let classroom = "settings.google.classroom"
         public static let live = "settings.liveActivities"
+        public static let theme = "settings.theme"
+        public static let intro = "settings.animatedIntro"
     }
 
     /// Libraries shipped in the app (shown in About, with licences).

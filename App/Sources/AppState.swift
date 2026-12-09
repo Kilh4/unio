@@ -7,6 +7,7 @@ import UnioDomain
 import UnioGoogle
 import UnioPDF
 import UnioPersistence
+import UnioSIS
 import UnioSync
 import WidgetKit
 import FeatureSettings
@@ -52,6 +53,23 @@ final class AppState {
         showSISLogin = false
     }
 
+    /// Native SIS login. Returns an Arabic error message, or nil on success.
+    func signInToSIS(username: String, password: String, remember: Bool) async -> String? {
+        guard let container else { return "تعذّر فتح التطبيق" }
+        do {
+            try await container.signInToSIS(username: username, password: password, remember: remember)
+        } catch .invalidCredentials {
+            return "اسم المستخدم أو كلمة المرور غلط"
+        } catch .offline {
+            return "ما فيه اتصال بالإنترنت"
+        } catch {
+            return "موقع الجامعة ما رد صح، جرّب بعد شوي"
+        }
+        showSISLogin = false
+        if phase == .ready { Task { await foregroundRefresh(force: true) } }
+        return nil
+    }
+
     func finishOnboarding() {
         phase = .ready
         Task { await foregroundRefresh(force: true) }
@@ -63,8 +81,14 @@ final class AppState {
         // Respect the server: at most one foreground sync every 5 minutes unless forced (pull-to-refresh).
         guard force || container.clock.now.timeIntervalSince(lastForegroundSync) > 300 else { return }
         lastForegroundSync = container.clock.now
-        let report = await container.sync.sync(force: force)
-        if report.errors.contains(.sessionExpired) { showSISLogin = true }
+        var report = await container.sync.sync(force: force)
+        if report.errors.contains(.sessionExpired) {
+            if await container.reloginIfPossible() {
+                report = await container.sync.sync(force: true)
+            } else {
+                showSISLogin = true
+            }
+        }
         await refreshFeed(force: force)
         if !report.refreshed.isEmpty {
             WidgetCenter.shared.reloadAllTimelines()

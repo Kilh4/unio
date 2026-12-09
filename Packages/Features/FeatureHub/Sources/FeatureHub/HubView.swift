@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && canImport(AuthenticationServices) && canImport(CryptoKit)
 import AuthenticationServices
 import CryptoKit
+import QuickLook
 import SwiftUI
 import SFSafeSymbols
 import UniformTypeIdentifiers
@@ -21,7 +22,7 @@ public struct HubView: View {
         Group {
             switch model.phase {
             case .unavailable:
-                EmptyStateView("مساحة المواد غير مفعّلة", message: "هذي النسخة بدون إعدادات الخادم.", symbol: .icloudSlash, bundle: .module)
+                EmptyStateView("مكتبة المواد غير مفعّلة", message: "هذي النسخة بدون إعدادات الخادم.", symbol: .icloudSlash, bundle: .module)
             case .signedOut, .awaitingCode:
                 signIn
             case .signedIn:
@@ -29,7 +30,7 @@ public struct HubView: View {
             }
         }
         .background(UnioBackground())
-        .navigationTitle("مساحة المواد")
+        .navigationTitle("مكتبة المواد")
         .overlay(alignment: .bottom) { toast }
         .task { await model.start() }
     }
@@ -41,8 +42,8 @@ public struct HubView: View {
             VStack(alignment: .leading, spacing: UnioSpacing.lg) {
                 HeroCard {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("مساحة مشتركة لكل مادة", systemSymbol: .person3Fill).font(UnioFont.headline)
-                        Text("ملفات، محاضرات مسجلة، مراجع، كتب ونماذج سابقة. حساب منفصل تماماً عن حساب الجامعة، وكلمة مرور SIS ما تروح هنا أبداً.")
+                        Label("مكتبة مشتركة لكل مادة", systemSymbol: .person3Fill).font(UnioFont.headline)
+                        Text("أولدات، كتب، مراجع، محاضرات مسجلة، ملفات وقروبات لكل مادة، يضيف عليها كل الطلاب والدكاترة. حساب منفصل تماماً عن حساب الجامعة، وكلمة مرور SIS ما تروح هنا أبداً.")
                             .font(UnioFont.caption).opacity(0.9)
                     }
                 }
@@ -88,51 +89,44 @@ public struct HubView: View {
         }
     }
 
-    // MARK: Spaces
+    // MARK: Courses (one open library per course)
+
+    @State private var otherCode = ""
+    @State private var otherCourse: CourseCode?
 
     private var spacesList: some View {
         List {
-            if !model.spaces.isEmpty {
-                Section("مساحاتي") {
-                    ForEach(model.spaces) { space in
-                        NavigationLink {
-                            SpaceDetailView(model: model, space: space)
-                        } label: {
-                            HStack {
-                                Text(space.courseCode.subject).font(UnioFont.caption.bold()).foregroundStyle(.white)
-                                    .frame(width: 40, height: 40)
-                                    .background(UnioColor.course(space.courseCode.rawValue).gradient, in: RoundedRectangle(cornerRadius: 10))
-                                VStack(alignment: .leading) {
-                                    Text(space.title).font(UnioFont.headline)
-                                    Text("\(space.courseCode.rawValue) · \(space.term)").font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
-                                }
-                            }
-                        }
-                        .swipeActions { Button("مغادرة", role: .destructive) { Task { await model.leave(space) } } }
+            Section {
+                if model.registeredCourses.isEmpty {
+                    Text("ما لقينا موادك للحين. اسحب للتحديث في صفحة اليوم بعد الدخول لـ SIS.")
+                        .font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
+                }
+                ForEach(model.registeredCourses, id: \.code) { course in
+                    NavigationLink {
+                        CourseLibraryView(model: model, code: course.code, title: course.title)
+                    } label: {
+                        CourseBadgeRow(code: course.code, title: course.title)
                     }
                 }
+            } header: { Text("موادي") } footer: {
+                Text("كل مادة لها مكتبة وحدة مشتركة لكل الطلاب والدكاترة: أولدات، كتب، مراجع، محاضرات مسجلة، ملفات وقروبات المادة. أي أحد يقدر يضيف.")
             }
-            Section("انضم بكود") {
+            Section {
                 HStack {
-                    TextField("مثال: AB12CD34", text: $model.joinCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    Button("انضم") { Task { await model.join() } }.disabled(model.isBusy)
-                }
-            }
-            if !model.coursesWithoutSpace.isEmpty {
-                Section {
-                    ForEach(model.coursesWithoutSpace, id: \.code) { course in
-                        Button {
-                            Task { await model.createSpace(for: course, term: term) }
-                        } label: { Label("\(course.code.rawValue) · \(course.title)", systemSymbol: .plusCircleFill) }
+                    TextField("رمز المادة، مثال: MATH202", text: $otherCode)
+                        .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    Button("افتح") {
+                        if let code = model.normalizedCode(otherCode) { otherCourse = code } else { model.message = "اكتب رمز مادة صحيح مثل MATH202" }
                     }
-                } header: { Text("أنشئ مساحة لمادة") } footer: {
-                    Text("اللي ينشئ المساحة يقدر يعطي الدكتور صلاحية مشرف.")
+                    .disabled(otherCode.isEmpty)
                 }
-            }
-            Section { Button("تسجيل خروج من مساحة المواد", role: .destructive) { Task { await model.signOut() } } }
+            } header: { Text("مادة ثانية") } footer: { Text("مثلاً تبي أولدات مادة بتاخذها الترم الجاي.") }
+            Section { Button("تسجيل خروج من مكتبة المواد", role: .destructive) { Task { await model.signOut() } } }
         }
         .scrollContentBackground(.hidden)
-        .refreshable { await model.reloadSpaces() }
+        .navigationDestination(item: $otherCourse) { code in
+            CourseLibraryView(model: model, code: code, title: code.rawValue)
+        }
     }
 
     @ViewBuilder private var toast: some View {
@@ -153,77 +147,89 @@ public struct HubView: View {
     }
 }
 
-struct SpaceDetailView: View {
+struct CourseBadgeRow: View {
+    let code: CourseCode
+    let title: String
+
+    var body: some View {
+        HStack(spacing: UnioSpacing.sm) {
+            Text(code.subject).font(UnioFont.caption.bold()).foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(UnioColor.course(code.rawValue).gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(UnioFont.headline).lineLimit(2)
+                Text(code.rawValue).font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// A course's shared library: past exams first, then books, references, recordings, files, links, notes, and group chats.
+struct CourseLibraryView: View {
     @Bindable var model: HubViewModel
-    let space: HubSpace
+    let code: CourseCode
+    let title: String
     @Environment(\.openURL) private var openURL
-    @State private var filter: HubResource.Kind?
-    @State private var showAddLink = false
+    @State private var linkKind: HubResource.Kind?
     @State private var importing = false
-    @State private var uploadKind: HubResource.Kind = .file
+    @State private var uploadKind: HubResource.Kind = .pastWork
+    @State private var loaded = false
+    @State private var previewURL: URL?
+    @State private var pendingDelete: HubResource?
+    @State private var downloading: String?
 
     var body: some View {
         List {
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        chip(nil, "الكل")
-                        ForEach(HubResource.Kind.allCases, id: \.self) { chip($0, HubViewModel.label($0)) }
+                ForEach(model.groupLinks) { item in
+                    Button { if let url = item.url { openURL(url) } } label: {
+                        Label(item.title, systemSymbol: .bubbleLeftAndBubbleRightFill)
                     }
+                    .swipeActions { actions(for: item) }
                 }
-                .listRowBackground(Color.clear)
-            }
-            ForEach(model.resources(of: filter)) { item in
-                Button { Task { if let url = await model.url(for: item) { openURL(url) } } } label: {
-                    HStack(alignment: .top) {
-                        Image(systemSymbol: icon(item.kind)).foregroundStyle(UnioColor.course(space.courseCode.rawValue)).frame(width: 28)
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                if item.isPinned { Image(systemSymbol: .pinFill).foregroundStyle(UnioColor.accent) }
-                                Text(item.title).font(UnioFont.headline)
+                Button { linkKind = .group } label: { Label("أضف رابط قروب (واتساب، تيليجرام...)", systemSymbol: .plusCircle) }
+            } header: { Text("قروبات المادة") }
+
+            ForEach(HubViewModel.libraryOrder, id: \.self) { kind in
+                let items = model.resources(of: kind)
+                Section {
+                    if items.isEmpty && loaded {
+                        Text("ما فيه شي للحين. كن أول من يضيف!").font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
+                    }
+                    ForEach(items) { item in
+                        ResourceRow(item: item, tint: UnioColor.course(code.rawValue), isLoading: downloading == item.id) {
+                            Task { await openResource(item) }
+                        }
+                        .swipeActions { actions(for: item) }
+                        .swipeActions(edge: .leading) {
+                            if model.canModerate(item) {
+                                Button(item.isPinned ? "إلغاء التثبيت" : "تثبيت") { Task { await model.togglePin(item) } }.tint(UnioColor.accent)
                             }
-                            if !item.description.isEmpty { Text(item.description).font(UnioFont.caption).lineLimit(2) }
-                            HStack {
-                                Text(HubViewModel.label(item.kind))
-                                if let size = item.sizeBytes { Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) }
-                                Text(item.createdAt, format: .relative(presentation: .named))
-                                if item.isHidden { Text("مخفي (بلاغات)").foregroundStyle(UnioColor.danger) }
-                            }
-                            .font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
                         }
                     }
-                }
-                .foregroundStyle(UnioColor.textPrimary)
-                .swipeActions {
-                    if model.canModerate(item) {
-                        Button("حذف", role: .destructive) { Task { await model.delete(item) } }
-                    }
-                    Button("إبلاغ") { Task { await model.report(item) } }.tint(UnioColor.warning)
-                }
-                .swipeActions(edge: .leading) {
-                    if model.canModerate(item) {
-                        Button(item.isPinned ? "إلغاء التثبيت" : "تثبيت") { Task { await model.togglePin(item) } }.tint(UnioColor.accent)
+                } header: {
+                    HStack {
+                        Label(HubViewModel.label(kind), systemSymbol: ResourceRow.icon(kind))
+                        Spacer()
+                        Menu {
+                            if kind != .note {
+                                Button { uploadKind = kind; importing = true } label: { Label("رفع ملف", systemSymbol: .arrowUpDoc) }
+                            }
+                            Button { linkKind = kind } label: { Label("إضافة رابط", systemSymbol: .link) }
+                        } label: { Image(systemSymbol: .plusCircleFill).font(.title3) }
                     }
                 }
             }
         }
         .scrollContentBackground(.hidden)
         .background(UnioBackground())
-        .navigationTitle(space.courseCode.rawValue)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button { showAddLink = true } label: { Label("رابط (محاضرة مسجلة، مرجع...)", systemSymbol: .link) }
-                    ForEach([HubResource.Kind.file, .book, .pastWork, .reference], id: \.self) { kind in
-                        Button { uploadKind = kind; importing = true } label: { Label("رفع \(HubViewModel.label(kind))", systemSymbol: .arrowUpDoc) }
-                    }
-                    ShareLink(item: "انضم لمساحة \(space.courseCode.rawValue) في Unio بالكود: \(space.joinCode)") {
-                        Label("مشاركة كود الانضمام", systemSymbol: .squareAndArrowUp)
-                    }
-                } label: { Image(systemSymbol: .plusCircleFill) }
-            }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .overlay {
+            if !loaded { ProgressView().controlSize(.large) }
         }
-        .sheet(isPresented: $showAddLink) { AddLinkSheet(model: model) }
+        .sheet(item: $linkKind) { kind in AddLinkSheet(model: model, initialKind: kind) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image, .presentation, .spreadsheet, .text, .zip, .data]) { result in
             guard case .success(let url) = result else { return }
             Task {
@@ -235,16 +241,80 @@ struct SpaceDetailView: View {
                                    fileName: url.lastPathComponent, mimeType: mime, data: data)
             }
         }
-        .refreshable { await model.open(space) }
-        .task { await model.open(space) }
+        .quickLookPreview($previewURL)
+        .confirmationDialog("حذف «\(pendingDelete?.title ?? "")»؟", isPresented: Binding(
+            get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
+            Button("احذفه للكل", role: .destructive) {
+                if let item = pendingDelete { Task { await model.delete(item) } }
+                pendingDelete = nil
+            }
+        } message: { Text("بينحذف من مكتبة المادة عند كل الطلاب.") }
+        .refreshable { await model.openCourse(code: code, title: title) }
+        .task {
+            await model.openCourse(code: code, title: title)
+            withAnimation(UnioMotion.smooth) { loaded = true }
+        }
     }
 
-    private func chip(_ kind: HubResource.Kind?, _ title: String) -> some View {
-        Button { filter = kind } label: { Chip(title, tint: filter == kind ? UnioColor.brand : UnioColor.textSecondary) }
-            .buttonStyle(.plain)
+    /// Uploaded files open inside the app (PDF, slides, images, docs via Quick Look); links open in the browser.
+    private func openResource(_ item: HubResource) async {
+        guard let url = await model.url(for: item) else { return }
+        guard item.storagePath != nil else { openURL(url); return }
+        downloading = item.id
+        defer { downloading = nil }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let name = item.storagePath.map { ($0 as NSString).lastPathComponent } ?? item.title
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("UnioPreview", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let file = dir.appendingPathComponent(name)
+            try data.write(to: file, options: [.atomic, .completeFileProtection])
+            previewURL = file
+        } catch {
+            openURL(url)
+        }
     }
 
-    private func icon(_ kind: HubResource.Kind) -> SFSymbol {
+    @ViewBuilder private func actions(for item: HubResource) -> some View {
+        if model.canModerate(item) {
+            Button("حذف", role: .destructive) { pendingDelete = item }
+        }
+        Button("إبلاغ") { Task { await model.report(item) } }.tint(UnioColor.warning)
+    }
+}
+
+struct ResourceRow: View {
+    let item: HubResource
+    let tint: Color
+    var isLoading = false
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .top) {
+                Group {
+                    if isLoading { ProgressView() } else { Image(systemSymbol: Self.icon(item.kind)).foregroundStyle(tint) }
+                }
+                .frame(width: 28)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        if item.isPinned { Image(systemSymbol: .pinFill).foregroundStyle(UnioColor.accent) }
+                        Text(item.title).font(UnioFont.headline)
+                    }
+                    if !item.description.isEmpty { Text(item.description).font(UnioFont.caption).lineLimit(2) }
+                    HStack {
+                        if let size = item.sizeBytes { Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) }
+                        Text(item.createdAt, format: .relative(presentation: .named))
+                        if item.isHidden { Text("مخفي (بلاغات)").foregroundStyle(UnioColor.danger) }
+                    }
+                    .font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary)
+                }
+            }
+        }
+        .foregroundStyle(UnioColor.textPrimary)
+    }
+
+    static func icon(_ kind: HubResource.Kind) -> SFSymbol {
         switch kind {
         case .file: .docFill
         case .recording: .playRectangleFill
@@ -253,14 +323,24 @@ struct SpaceDetailView: View {
         case .pastWork: .clockArrowCirclepath
         case .reference: .bookmarkFill
         case .note: .noteText
+        case .group: .bubbleLeftAndBubbleRightFill
         }
     }
+}
+
+extension HubResource.Kind: @retroactive Identifiable {
+    public var id: String { rawValue }
 }
 
 struct AddLinkSheet: View {
     @Bindable var model: HubViewModel
     @Environment(\.dismiss) private var dismiss
-    @State private var kind: HubResource.Kind = .recording
+    @State private var kind: HubResource.Kind
+
+    init(model: HubViewModel, initialKind: HubResource.Kind = .recording) {
+        self.model = model
+        _kind = State(initialValue: initialKind)
+    }
     @State private var title = ""
     @State private var details = ""
     @State private var url = ""
@@ -269,7 +349,7 @@ struct AddLinkSheet: View {
         NavigationStack {
             Form {
                 Picker("النوع", selection: $kind) {
-                    ForEach([HubResource.Kind.recording, .link, .reference, .book, .pastWork], id: \.self) { Text(HubViewModel.label($0)).tag($0) }
+                    ForEach([HubResource.Kind.pastWork, .book, .reference, .recording, .group, .link], id: \.self) { Text(HubViewModel.label($0)).tag($0) }
                 }
                 TextField("العنوان", text: $title)
                 TextField("الرابط https://", text: $url).keyboardType(.URL).textInputAutocapitalization(.never)

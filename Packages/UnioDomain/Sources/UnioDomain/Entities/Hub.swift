@@ -22,7 +22,7 @@ public struct HubSpace: Hashable, Sendable, Codable, Identifiable {
 
 public struct HubResource: Hashable, Sendable, Codable, Identifiable {
     public enum Kind: String, Sendable, Codable, CaseIterable {
-        case file, recording, link, book, pastWork = "past_work", reference, note
+        case file, recording, link, book, pastWork = "past_work", reference, note, group
     }
     public let id: String
     public let spaceID: String
@@ -75,6 +75,8 @@ public protocol HubService: Sendable {
     func mySpaces() async throws -> [HubSpace]
     func createSpace(courseCode: CourseCode, title: String, term: String) async throws -> HubSpace
     func joinSpace(code: String) async throws -> HubSpace
+    /// The open library for a course code (one per course, shared by every student and lecturer). Joins it.
+    func openCourseSpace(code: CourseCode, title: String) async throws -> HubSpace
     func leaveSpace(_ space: HubSpace) async throws
     func resources(in space: HubSpace) async throws -> [HubResource]
     func addLink(to space: HubSpace, kind: HubResource.Kind, title: String, description: String, url: URL) async throws -> HubResource

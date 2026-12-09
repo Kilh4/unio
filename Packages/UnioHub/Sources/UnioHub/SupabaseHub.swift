@@ -156,6 +156,11 @@ public actor SupabaseHub: HubService {
         }
     }
 
+    public func openCourseSpace(code: CourseCode, title: String) async throws -> HubSpace {
+        let response = try await call(.post, "rest/v1/rpc/open_course_space", json: ["p_code": code.rawValue, "p_title": title])
+        return try decode(SpaceRow.self, response).domain
+    }
+
     public func leaveSpace(_ space: HubSpace) async throws {
         guard let user = session?.userID else { throw HubError.notSignedIn }
         _ = try await call(.delete, "rest/v1/space_members", query: [("space_id", "eq.\(space.id)"), ("user_id", "eq.\(user)")])
@@ -301,6 +306,7 @@ public struct UnavailableHub: HubService {
     public func createSpace(courseCode: CourseCode, title: String, term: String) async throws -> HubSpace { throw HubError.notConfigured }
     public func joinSpace(code: String) async throws -> HubSpace { throw HubError.notConfigured }
     public func leaveSpace(_ space: HubSpace) async throws { throw HubError.notConfigured }
+    public func openCourseSpace(code: CourseCode, title: String) async throws -> HubSpace { throw HubError.notConfigured }
     public func resources(in space: HubSpace) async throws -> [HubResource] { [] }
     public func addLink(to space: HubSpace, kind: HubResource.Kind, title: String, description: String, url: URL) async throws -> HubResource { throw HubError.notConfigured }
     public func upload(to space: HubSpace, kind: HubResource.Kind, title: String, description: String,

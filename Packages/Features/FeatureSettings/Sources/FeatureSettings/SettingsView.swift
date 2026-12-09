@@ -42,6 +42,35 @@ public struct SettingsView: View {
                     Text("فاتح", bundle: .module).tag(SettingsModel.Appearance.light)
                     Text("داكن", bundle: .module).tag(SettingsModel.Appearance.dark)
                 } label: { Label { Text("المظهر", bundle: .module) } icon: { Image(systemSymbol: .circleLefthalfFilled) } }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("لون التطبيق", bundle: .module)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            ForEach(UnioTheme.allCases) { theme in
+                                Button {
+                                    withAnimation(UnioMotion.bouncy) { model.themeID = theme.rawValue }
+                                } label: {
+                                    VStack(spacing: 6) {
+                                        Circle().fill(theme.hero).frame(width: 44, height: 44)
+                                            .overlay {
+                                                if model.themeID == theme.rawValue {
+                                                    Image(systemSymbol: .checkmark).font(.headline.bold()).foregroundStyle(.white)
+                                                        .transition(.scale.combined(with: .opacity))
+                                                }
+                                            }
+                                            .scaleEffect(model.themeID == theme.rawValue ? 1.12 : 1)
+                                        Text(theme.title).font(.caption2).foregroundStyle(UnioColor.textSecondary)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text(theme.title))
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .sensoryFeedback(.selection, trigger: model.themeID)
+                }
+                Toggle(isOn: $model.animatedIntro) { Text("أنميشن عند فتح التطبيق", bundle: .module) }
                 Toggle(isOn: $model.showHijri) { Text("إظهار التاريخ الهجري", bundle: .module) }
                 Toggle(isOn: $model.westernDigits) { Text("أرقام إنجليزية (123)", bundle: .module) }
                 Button { openSystemLanguage() } label: { Label { Text("اللغة", bundle: .module) } icon: { Image(systemSymbol: .globe) } }

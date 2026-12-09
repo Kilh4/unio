@@ -15,7 +15,10 @@ enum BackgroundRefresh {
             schedule()
             let work = Task { @MainActor in
                 guard let container = try? AppContainer.shared(), container.hasSISSession else { bgTask.setTaskCompleted(success: true); return }
-                let report = await container.sync.sync()
+                var report = await container.sync.sync()
+                if report.errors.contains(.sessionExpired), await container.reloginIfPossible() {
+                    report = await container.sync.sync(force: true)
+                }
                 if !report.changes.isEmpty { await NotificationScheduler.notify(changes: report.changes) }
                 if !report.refreshed.isEmpty { WidgetCenter.shared.reloadAllTimelines() }
                 let feed = await container.feedSync.sync()

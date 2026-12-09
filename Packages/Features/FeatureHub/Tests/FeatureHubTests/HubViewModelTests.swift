@@ -26,6 +26,10 @@ final class FakeHub: HubService, @unchecked Sendable {
     }
     func joinSpace(code: String) async throws -> HubSpace { throw HubError.invalidCode }
     func leaveSpace(_ space: HubSpace) async throws {}
+    func openCourseSpace(code: CourseCode, title: String) async throws -> HubSpace {
+        if let s = spaces.first(where: { $0.courseCode == code }) { return s }
+        return try await createSpace(courseCode: code, title: title, term: "")
+    }
     func resources(in space: HubSpace) async throws -> [HubResource] { items }
     func addLink(to space: HubSpace, kind: HubResource.Kind, title: String, description: String, url: URL) async throws -> HubResource {
         HubResource(id: "r\(items.count)", spaceID: space.id, kind: kind, title: title, description: description, url: url,

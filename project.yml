@@ -81,6 +81,7 @@ targets:
         UILaunchScreen:
           UIImageRespectsSafeAreaInsets: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSFaceIDUsageDescription: Unio يستخدم Face ID لقفل بياناتك الجامعية على جهازك.
         BGTaskSchedulerPermittedIdentifiers: [app.unio.ios.refresh]
         UIBackgroundModes: [fetch]
@@ -99,7 +100,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.unio.ios
         UNIO_GOOGLE_CLIENT_ID: ${UNIO_GOOGLE_CLIENT_ID}
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
   UnioWidgets:
     type: app-extension
     platform: iOS

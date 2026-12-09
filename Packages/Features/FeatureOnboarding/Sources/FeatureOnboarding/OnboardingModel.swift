@@ -21,6 +21,12 @@ public final class OnboardingModel {
         step = previous
     }
 
+    /// Native login succeeded (the session was verified against a student page).
+    public func loginSucceeded() {
+        loginError = nil
+        step = .permissions
+    }
+
     /// Called when the SIS web login produced a session; `cookieNames` used only for validation.
     public func loginFinished(cookieNames: [String]) {
         if cookieNames.contains(where: { $0.hasPrefix("MoodleSession") }) {

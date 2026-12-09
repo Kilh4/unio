@@ -7,15 +7,19 @@ import UnioDesignSystem
 public struct OnboardingView: View {
     @State private var model: OnboardingModel
     private let onCookies: @MainActor ([HTTPCookie]) -> Void
+    private let onLogin: SISLoginForm.Submit
+    @State private var showWebsiteLogin = false
     private let onRequestPermissions: @MainActor () async -> Void
     private let onFinish: @MainActor () -> Void
 
     public init(model: OnboardingModel,
                 onCookies: @escaping @MainActor ([HTTPCookie]) -> Void,
+                onLogin: @escaping SISLoginForm.Submit,
                 onRequestPermissions: @escaping @MainActor () async -> Void,
                 onFinish: @escaping @MainActor () -> Void) {
         _model = State(initialValue: model)
         self.onCookies = onCookies
+        self.onLogin = onLogin
         self.onRequestPermissions = onRequestPermissions
         self.onFinish = onFinish
     }
@@ -39,20 +43,21 @@ public struct OnboardingView: View {
                              text: "كلمة المرور تُكتب في صفحة الجامعة نفسها فقط. لا خادم وسيط، لا تحليلات، والبيانات مشفّرة ومقفلة بـ Face ID.")
                     case .sisLogin:
                         VStack(spacing: UnioSpacing.sm) {
-                            Text("سجّل دخولك في صفحة الجامعة", bundle: .module).font(UnioFont.title).foregroundStyle(.white)
+                            Text("سجّل دخولك بحساب الجامعة", bundle: .module).font(UnioFont.hero).foregroundStyle(.white)
                                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             if let error = model.loginError {
                                 Text(error).font(UnioFont.caption).foregroundStyle(.white).padding(8)
                                     .background(.red.opacity(0.4), in: Capsule())
                             }
-                            #if os(iOS)
-                            SISLoginWebView { cookies in
-                                onCookies(cookies)
-                                model.loginFinished(cookieNames: cookies.map(\.name))
+                            ScrollView {
+                                SISLoginForm(onSubmit: { username, password, remember in
+                                    let error = await onLogin(username, password, remember)
+                                    if error == nil { model.loginSucceeded() }
+                                    return error
+                                }, onUseWebsite: { showWebsiteLogin = true })
+                                .padding(.top, UnioSpacing.md)
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: UnioRadius.md, style: .continuous))
-                            #endif
+                            .scrollBounceBehavior(.basedOnSize)
                         }
                     case .permissions:
                         page(symbol: .faceid, title: "آخر خطوة",
@@ -62,7 +67,7 @@ public struct OnboardingView: View {
                     }
                 }
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
-                .padding(.horizontal, model.step == .sisLogin ? UnioSpacing.xs : UnioSpacing.lg)
+                .padding(.horizontal, UnioSpacing.lg)
 
                 if model.step != .sisLogin { Spacer(minLength: 0) }
                 if model.step != .sisLogin { primaryButton }
@@ -70,6 +75,16 @@ public struct OnboardingView: View {
             .padding(.vertical, UnioSpacing.lg)
             .animation(UnioMotion.smooth, value: model.step)
         }
+        #if os(iOS)
+        .sheet(isPresented: $showWebsiteLogin) {
+            SISLoginWebView { cookies in
+                onCookies(cookies)
+                showWebsiteLogin = false
+                model.loginFinished(cookieNames: cookies.map(\.name))
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
+        #endif
     }
 
     private var primaryButton: some View {
@@ -109,7 +124,7 @@ public struct OnboardingView: View {
 }
 
 #Preview("ترحيب") {
-    OnboardingView(model: OnboardingModel(), onCookies: { _ in }, onRequestPermissions: {}, onFinish: {})
+    OnboardingView(model: OnboardingModel(), onCookies: { _ in }, onLogin: { _, _, _ in nil }, onRequestPermissions: {}, onFinish: {})
         .environment(\.layoutDirection, .rightToLeft)
 }
 #endif

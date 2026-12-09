@@ -1,9 +1,59 @@
 import SwiftUI
 
 /// Unio design tokens. Mirrors `UnioTokens.json` (kept in sync by hand; the JSON is the spec).
+/// User-selectable colour theme (Settings > المظهر). Stored in UserDefaults; the root view is re-identified on change.
+public enum UnioTheme: String, CaseIterable, Sendable, Identifiable {
+    case crimson, ocean, emerald, violet, sunset, midnight
+
+    public static let storageKey = "settings.theme"
+    public var id: String { rawValue }
+
+    public static var current: UnioTheme {
+        UnioTheme(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .crimson
+    }
+
+    public var title: String {
+        switch self {
+        case .crimson: "عنابي"
+        case .ocean: "أزرق محيطي"
+        case .emerald: "زمردي"
+        case .violet: "بنفسجي"
+        case .sunset: "غروب"
+        case .midnight: "ليلي"
+        }
+    }
+
+    var brandHex: (UInt32, UInt32) {
+        switch self {
+        case .crimson: (0xA3123F, 0xE2416F)
+        case .ocean: (0x1557C0, 0x5B9BFF)
+        case .emerald: (0x0B7A5C, 0x34D399)
+        case .violet: (0x5B3CC4, 0x9F8CFF)
+        case .sunset: (0xC2410C, 0xFB923C)
+        case .midnight: (0x1E293B, 0x94A3B8)
+        }
+    }
+
+    var heroHex: [(UInt32, UInt32)] {
+        switch self {
+        case .crimson: [(0xC2154A, 0xD42A5C), (0x8E0F37, 0x8E0F37), (0x4B0A22, 0x3A0719)]
+        case .ocean: [(0x2563EB, 0x3B82F6), (0x1E40AF, 0x1E3A8A), (0x0B1E4D, 0x0A1633)]
+        case .emerald: [(0x10B981, 0x10B981), (0x047857, 0x065F46), (0x022C22, 0x02261D)]
+        case .violet: [(0x7C3AED, 0x8B5CF6), (0x5B21B6, 0x4C1D95), (0x240B4D, 0x1C0A3D)]
+        case .sunset: [(0xF97316, 0xFB923C), (0xDB2777, 0xBE185D), (0x4C0519, 0x3B0414)]
+        case .midnight: [(0x334155, 0x475569), (0x1E293B, 0x1E293B), (0x020617, 0x020617)]
+        }
+    }
+
+    public var brand: Color { Color(light: brandHex.0, dark: brandHex.1) }
+    public var hero: LinearGradient {
+        LinearGradient(colors: heroHex.map { Color(light: $0.0, dark: $0.1) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
 public enum UnioColor {
-    public static let brand = Color(light: 0xA3123F, dark: 0xE2416F)
-    public static let brandDeep = Color(light: 0x5E0A27, dark: 0x2A0614)
+    public static var brand: Color { UnioTheme.current.brand }
+    public static var brandDeep: Color { Color(light: UnioTheme.current.heroHex[2].0, dark: UnioTheme.current.heroHex[2].1) }
     public static let accent = Color(light: 0xB8892B, dark: 0xE0B65A)
     public static let violet = Color(light: 0x5B50FF, dark: 0x8C84FF)
     public static let background = Color(light: 0xF7F8FC, dark: 0x0B0B12)
@@ -15,9 +65,7 @@ public enum UnioColor {
     public static let danger = Color(light: 0xB42318, dark: 0xFF6B5E)
 
     /// Hero gradient for featured cards (next lecture, exam countdown).
-    public static let heroGradient = LinearGradient(
-        colors: [Color(light: 0xC2154A, dark: 0xD42A5C), Color(light: 0x8E0F37, dark: 0x8E0F37), Color(light: 0x4B0A22, dark: 0x3A0719)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
+    public static var heroGradient: LinearGradient { UnioTheme.current.hero }
 
     /// Stable, distinguishable colour per course (same course = same colour everywhere).
     public static func course(_ code: String) -> Color {

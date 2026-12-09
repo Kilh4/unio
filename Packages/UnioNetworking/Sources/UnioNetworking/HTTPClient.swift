@@ -20,7 +20,7 @@ public struct HTTPRequest: Sendable, Hashable {
         self.body = body
     }
 
-    /// Form-encoded POST used only for read-only filter forms (e.g. selecting a semester).
+    /// Form-encoded POST: read-only filter forms (e.g. selecting a semester) and the user-initiated SIS login.
     public static func form(url: URL, fields: [(String, String)]) -> HTTPRequest {
         var components = URLComponents()
         components.queryItems = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
