@@ -52,6 +52,25 @@ import UnioSecurity
         #expect(deletes.count == 1)
     }
 
+    @Test func signedPhotoURLsAreReusedUntilNearExpiry() async throws {
+        let http = MockHTTPClient { [signIn] request in
+            if request.url.path == "/auth/v1/verify" { return MockHTTPClient.ok(signIn) }
+            if request.url.path == "/storage/v1/object/sign/market" {
+                return MockHTTPClient.ok(#"[{"path":"u1/x/0.jpg","signedURL":"/object/sign/market/u1/x/0.jpg?token=t"}]"#)
+            }
+            return HTTPResponse(status: 404, finalURL: nil, headers: [:], body: Data())
+        }
+        let hub = SupabaseHub(config: config, http: http, credentials: InMemoryCredentialStore(),
+                              clock: FixedDateProvider(Date(timeIntervalSince1970: 1_796_900_000)))
+        try await hub.verifyEmailCode(email: "a@example.com", code: "123456")
+        let first = try await hub.photoURLs(for: ["u1/x/0.jpg"])
+        let second = try await hub.photoURLs(for: ["u1/x/0.jpg"])
+        #expect(first == second)
+        #expect(first["u1/x/0.jpg"]?.absoluteString == "https://example.supabase.co/storage/v1/object/sign/market/u1/x/0.jpg?token=t")
+        let signs = await http.requests.filter { $0.url.path == "/storage/v1/object/sign/market" }
+        #expect(signs.count == 1)
+    }
+
     @Test func draftValidationAndArabicDigits() {
         var d = MarketDraft()
         #expect(d.problems.contains(.title) && d.problems.contains(.contact))

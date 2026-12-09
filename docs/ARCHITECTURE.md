@@ -139,13 +139,49 @@ SQL lives in `supabase/migrations/` (numbered, applied in order). The iOS side i
 the domain protocols `HubService`, `CommunityService` and `MarketService`. `UnavailableHub` is the
 no-backend fallback.
 
+## Universities
+
+`University` and `UniversityCatalog` (UnioDomain) list the supported universities; the same ids live in the
+`universities` table. The student picks one in onboarding (stored under `settings.university`).
+
+* Shared hub data (libraries, lecturers, posts, listings) carries `university_id`, and every query from
+  `SupabaseHub` filters on it, so each campus sees only its own content.
+* Portal sync (schedule, grades, finance) only exists where an adapter exists (`University.Portal`). Today
+  that is Al-Asala's SIS. For other universities the SIS tabs are hidden and background sync skips the
+  portal; Google, the hub and notifications still work.
+
+## Notifications
+
+All alerts are local; there is no push server. The rules live in `NotificationPlanner` (UnioDomain, tested on
+Linux) and produce plain `PlannedNotification` values. `App/Sources/NotificationScheduler.swift` maps them
+to `UNNotificationRequest`s.
+
+* Kinds: lecture, online class, exam, schedule change, grade, announcement, assignment. Each can be turned
+  off in Settings → التنبيهات, with lead times and quiet hours (`NotificationPreferences`, stored as JSON).
+* Grouping: `threadIdentifier` is per course, so Notification Center stacks alerts by course.
+* Urgency: class and exam reminders and room/time changes are time-sensitive; during quiet hours
+  non-essential alerts arrive silently (passive) rather than being dropped.
+* Actions: انضم الآن (opens the meeting), سجّل حضوري (logs attendance in the background), snooze 10 min /
+  1 hour, تمت القراءة (marks an announcement read and updates the badge), افتح (original link).
+* Routing: a tap sets `NotificationRouter.route`; `MainTabView` switches tab or pushes the screen. On iPad,
+  `targetContentIdentifier` carries the same route so iPadOS picks the right window.
+* iOS keeps at most 64 pending requests; `NotificationPlanner.budget` keeps weekly class reminders first,
+  then the soonest dated reminders. Every reschedule replaces, never duplicates.
+* Time-sensitive delivery needs the Time Sensitive Notifications capability, which is only available with
+  a paid developer account. Without it iOS treats those alerts as normal ones.
+
+## Scale
+
+See [SCALING.md](SCALING.md): keyset pagination, indexes, CDN-friendly signed photo URLs, jittered retries
+with `Retry-After`, sizing and cost for 100k concurrent students, and why we stay on Supabase.
+
 ## Package map
 
 | Package | Purpose | Linux tests |
 |---|---|---|
-| UnioDomain | Entities, use cases, repository protocols | ✅ |
+| UnioDomain | Entities, use cases (incl. `NotificationPlanner`), repository protocols, university catalog | ✅ |
 | UnioCore | Clock, Riyadh/Hijri calendar, logging, feature flags | ✅ |
-| UnioNetworking | Allowlist, rate limiter, retry, session-expiry detection | ✅ |
+| UnioNetworking | Allowlist, rate limiter, retry with jitter and Retry-After, session-expiry detection | ✅ |
 | UnioSecurity | Keychain store, cookie vault, biometric gate, eraser | ✅ (in-memory) |
 | UnioSIS | Selectors v1, parsers, mapper, web data source | ✅ synthetic fixtures |
 | UnioPersistence | GRDB schema, migrations, local repositories | ✅ |

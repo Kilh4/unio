@@ -42,12 +42,22 @@ public actor SupabaseHub: HubService {
     private let credentials: any CredentialStore
     let clock: any DateProvider
     var session: HubSession?
+    /// Signed photo URLs reused until shortly before they expire. Reusing the same URL lets the
+    /// storage CDN serve repeat views from the edge instead of the database region.
+    var signedPhotos: [String: (url: URL, expires: Date)] = [:]
+    /// The student's university (`University.id`). Every shared query is scoped to it.
+    let universityID: @Sendable () -> String
 
-    public init(config: HubConfig, http: any HTTPClient, credentials: any CredentialStore, clock: any DateProvider) {
+    /// Rows per page for feeds (posts, listings). Keyset pagination keeps every page an index scan.
+    public static let pageSize = 40
+
+    public init(config: HubConfig, http: any HTTPClient, credentials: any CredentialStore, clock: any DateProvider,
+                universityID: @escaping @Sendable () -> String = { UniversityCatalog.alasala.id }) {
         self.config = config
         self.http = http
         self.credentials = credentials
         self.clock = clock
+        self.universityID = universityID
         self.session = (try? credentials.data(for: .hubSession)).flatMap { try? JSONDecoder().decode(HubSession.self, from: $0) }
     }
 
@@ -141,7 +151,8 @@ public actor SupabaseHub: HubService {
     }
 
     public func createSpace(courseCode: CourseCode, title: String, term: String) async throws -> HubSpace {
-        let response = try await call(.post, "rest/v1/spaces", json: ["course_code": courseCode.rawValue, "title": title, "term": term],
+        let response = try await call(.post, "rest/v1/spaces", json: ["course_code": courseCode.rawValue, "title": title, "term": term,
+                                                                     "university_id": universityID()],
                                       headers: ["Prefer": "return=representation"])
         guard let row = try decode([SpaceRow].self, response).first else { throw HubError.server("create space") }
         return row.domain
@@ -157,7 +168,8 @@ public actor SupabaseHub: HubService {
     }
 
     public func openCourseSpace(code: CourseCode, title: String) async throws -> HubSpace {
-        let response = try await call(.post, "rest/v1/rpc/open_course_space", json: ["p_code": code.rawValue, "p_title": title])
+        let response = try await call(.post, "rest/v1/rpc/open_university_course_space",
+                                      json: ["p_university": universityID(), "p_code": code.rawValue, "p_title": title])
         return try decode(SpaceRow.self, response).domain
     }
 
@@ -179,6 +191,13 @@ public actor SupabaseHub: HubService {
                                sizeBytes: size_bytes, uploadedBy: uploaded_by, isPinned: is_pinned, isHidden: is_hidden,
                                createdAt: SupabaseHub.parseDate(created_at) ?? Date(timeIntervalSince1970: 0))
         }
+    }
+
+    /// Cursor value for `created_at=lt.<cursor>` keyset pagination.
+    static func cursor(_ date: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.string(from: date)
     }
 
     static func parseDate(_ s: String) -> Date? {

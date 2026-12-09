@@ -2,8 +2,10 @@
 import SwiftUI
 import SFSafeSymbols
 import UnioDesignSystem
+import UnioDomain
 
-/// Three short intro pages → SIS login (on the university's real page) → Face ID & notifications.
+/// Welcome → pick your university → two short intro pages → portal login (only for universities with a
+/// portal adapter) → Face ID & notifications.
 public struct OnboardingView: View {
     @State private var model: OnboardingModel
     private let onCookies: @MainActor ([HTTPCookie]) -> Void
@@ -11,13 +13,16 @@ public struct OnboardingView: View {
     @State private var showWebsiteLogin = false
     private let onRequestPermissions: @MainActor () async -> Void
     private let onFinish: @MainActor () -> Void
+    private let onChooseUniversity: @MainActor (University) -> Void
 
     public init(model: OnboardingModel,
                 onCookies: @escaping @MainActor ([HTTPCookie]) -> Void,
                 onLogin: @escaping SISLoginForm.Submit,
                 onRequestPermissions: @escaping @MainActor () async -> Void,
+                onChooseUniversity: @escaping @MainActor (University) -> Void = { _ in },
                 onFinish: @escaping @MainActor () -> Void) {
         _model = State(initialValue: model)
+        self.onChooseUniversity = onChooseUniversity
         self.onCookies = onCookies
         self.onLogin = onLogin
         self.onRequestPermissions = onRequestPermissions
@@ -33,14 +38,28 @@ public struct OnboardingView: View {
                 Group {
                     switch model.step {
                     case .welcome:
-                        page(symbol: .sparkles, title: "أهلاً في Unio",
-                             text: "جدولك، قاعاتك، درجاتك، اختباراتك وكلاساتك الأونلاين — كلها في مكان واحد، ومحدّثة لحالها.")
+                        VStack(spacing: UnioSpacing.md) {
+                            UnioLogoMark().frame(width: 110, height: 110)
+                            Text("أهلاً في Unio", bundle: .module).font(UnioFont.hero).multilineTextAlignment(.center)
+                            Text("جدولك، موادك، أولداتك، دكاترتك وزملاءك. كلها في مكان واحد.", bundle: .module)
+                                .font(UnioFont.body).multilineTextAlignment(.center).opacity(0.9)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxHeight: .infinity)
+                    case .university:
+                        universityPicker
                     case .unofficial:
-                        page(symbol: .infoCircleFill, title: "تطبيق شخصي غير رسمي",
-                             text: "Unio تطبيق شخصي غير رسمي، غير تابع لكليات الأصالة. يقرأ بياناتك من حسابك أنت فقط، وقراءة فقط.")
+                        page(symbol: .infoCircleFill, title: "تطبيق غير رسمي",
+                             text: "Unio تطبيق غير رسمي وغير تابع لأي جامعة، ومنها \(model.university.nameAR). بياناتك الجامعية تُقرأ من حسابك أنت فقط.")
                     case .privacy:
-                        page(symbol: .lockShieldFill, title: "بياناتك تبقى على جوالك",
-                             text: "كلمة المرور تُكتب في صفحة الجامعة نفسها فقط. لا خادم وسيط، لا تحليلات، والبيانات مشفّرة ومقفلة بـ Face ID.")
+                        if model.university.hasPortalSync {
+                            page(symbol: .lockShieldFill, title: "بياناتك تبقى على جوالك",
+                                 text: "كلمة المرور تروح لموقع جامعتك مباشرة فقط، وتنحفظ في Keychain جهازك إذا اخترت «تذكرني». لا خادم وسيط ولا تحليلات، والتطبيق مقفل بـ Face ID.")
+                        } else {
+                            page(symbol: .person3Fill, title: "مكتبة طلاب جامعتك",
+                                 text: "أولدات وكتب ومراجع لكل مادة، دليل الدكاترة وتقييمهم، مجتمع الطلاب، وحراج الجامعة. ربط الجدول والدرجات لجامعتك بيجي لاحقاً.")
+                        }
                     case .sisLogin:
                         VStack(spacing: UnioSpacing.sm) {
                             Text("سجّل دخولك بحساب الجامعة", bundle: .module).font(UnioFont.hero).foregroundStyle(.white)
@@ -69,8 +88,10 @@ public struct OnboardingView: View {
                 .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
                 .padding(.horizontal, UnioSpacing.lg)
 
-                if model.step != .sisLogin { Spacer(minLength: 0) }
-                if model.step != .sisLogin { primaryButton }
+                if model.step != .sisLogin && model.step != .university {
+                    Spacer(minLength: 0)
+                    primaryButton
+                }
             }
             .padding(.vertical, UnioSpacing.lg)
             .animation(UnioMotion.smooth, value: model.step)
@@ -109,6 +130,46 @@ public struct OnboardingView: View {
         .sensoryFeedback(.impact, trigger: model.step)
     }
 
+    private var universityPicker: some View {
+        VStack(spacing: UnioSpacing.sm) {
+            Text("وين تدرس؟", bundle: .module).font(UnioFont.hero).foregroundStyle(.white)
+            TextField(text: $model.universitySearch) { Text("ابحث باسم الجامعة", bundle: .module) }
+                .textFieldStyle(.plain)
+                .padding(UnioSpacing.sm)
+                .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: UnioRadius.md, style: .continuous))
+                .foregroundStyle(.white)
+                .autocorrectionDisabled()
+            ScrollView {
+                LazyVStack(spacing: UnioSpacing.xs) {
+                    ForEach(model.universityResults) { university in
+                        Button {
+                            onChooseUniversity(university)
+                            model.choose(university)
+                        } label: {
+                            HStack(spacing: UnioSpacing.sm) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(university.nameAR).font(UnioFont.headline)
+                                    Text(university.hasPortalSync ? "الجدول والدرجات + مكتبة الطلاب" : "مكتبة الطلاب، الدكاترة، المجتمع، الحراج")
+                                        .font(UnioFont.caption).opacity(0.8)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemSymbol: .chevronForward).font(.footnote.bold()).opacity(0.7)
+                                    .flipsForRightToLeftLayoutDirection(true)
+                            }
+                            .foregroundStyle(.white)
+                            .padding(UnioSpacing.sm)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: UnioRadius.md, style: .continuous))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
     private func page(symbol: SFSymbol, title: LocalizedStringKey, text: LocalizedStringKey) -> some View {
         VStack(spacing: UnioSpacing.md) {
             Image(systemSymbol: symbol).font(.system(size: 64, weight: .semibold)).foregroundStyle(.white)
@@ -124,7 +185,8 @@ public struct OnboardingView: View {
 }
 
 #Preview("ترحيب") {
-    OnboardingView(model: OnboardingModel(), onCookies: { _ in }, onLogin: { _, _, _ in nil }, onRequestPermissions: {}, onFinish: {})
+    OnboardingView(model: OnboardingModel(), onCookies: { _ in }, onLogin: { _, _, _ in nil }, onRequestPermissions: {},
+                   onFinish: {})
         .environment(\.layoutDirection, .rightToLeft)
 }
 #endif

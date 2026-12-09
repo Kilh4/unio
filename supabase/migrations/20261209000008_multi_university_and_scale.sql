@@ -34,11 +34,9 @@ alter table public.lecturers add column university_id text not null default 'ala
 alter table public.posts     add column university_id text not null default 'alasala' references public.universities(id);
 alter table public.listings  add column university_id text not null default 'alasala' references public.universities(id);
 
--- Uniqueness is now per university (two campuses can both have MATH101 or a "Dr. Ahmed Ali").
-drop index public.spaces_course_library_idx;
-create unique index spaces_course_library_idx on public.spaces(university_id, course_code) where is_library;
-drop index public.lecturers_name_key_idx;
-create unique index lecturers_name_key_idx on public.lecturers(university_id, name_key);
+-- Uniqueness per university. The old global unique indexes are dropped in migration 09.
+create unique index spaces_university_library_idx on public.spaces(university_id, course_code) where is_library;
+create unique index lecturers_university_name_key_idx on public.lecturers(university_id, name_key);
 
 -- Indexes matching the app's list queries (filter + order + keyset cursor).
 create index lecturers_university_name_idx on public.lecturers(university_id, name);
@@ -52,9 +50,9 @@ revoke update on public.listings from anon, authenticated;
 grant update (title, details, price, category, condition, course_code, contact, photo_paths, is_sold, updated_at)
   on public.listings to authenticated;
 
--- Course library per (university, course). Old two-argument calls keep working through the default.
-drop function public.open_course_space(text, text);
-create function public.open_course_space(p_code text, p_title text, p_university text default 'alasala')
+-- Course library per (university, course). New name so the old two-argument function keeps serving
+-- installed apps until migration 09 removes it.
+create function public.open_university_course_space(p_university text, p_code text, p_title text)
 returns public.spaces
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -78,22 +76,22 @@ begin
       select * into s from public.spaces where university_id = v_uni and course_code = v_code and is_library;
     end if;
   end if;
+  if s.id is null then raise exception 'course library unavailable'; end if;
   insert into public.space_members(space_id, user_id) values (s.id, v_uid) on conflict do nothing;
   return s;
 end $$;
-revoke execute on function public.open_course_space(text, text, text) from anon, public;
-grant execute on function public.open_course_space(text, text, text) to authenticated;
+revoke execute on function public.open_university_course_space(text, text, text) from anon, public;
+grant execute on function public.open_university_course_space(text, text, text) to authenticated;
 
--- Rating summaries for one university only (the old version aggregated every row on every call).
-drop function public.lecturer_summaries();
-create function public.lecturer_summaries(p_university text default null) returns table (
+-- Rating summaries for one university only (the old function aggregates every row on every call).
+create function public.university_lecturer_summaries(p_university text) returns table (
   lecturer_id uuid, ratings int, explanation numeric, grading numeric, manner numeric)
 language sql stable security definer set search_path = '' as $$
   select r.lecturer_id, count(*)::int, round(avg(r.explanation), 1), round(avg(r.grading), 1), round(avg(r.manner), 1)
   from public.lecturer_ratings r
   join public.lecturers l on l.id = r.lecturer_id
-  where not r.is_hidden and (p_university is null or l.university_id = p_university)
+  where not r.is_hidden and l.university_id = p_university
   group by r.lecturer_id;
 $$;
-revoke execute on function public.lecturer_summaries(text) from public, anon;
-grant execute on function public.lecturer_summaries(text) to authenticated;
+revoke execute on function public.university_lecturer_summaries(text) from public, anon;
+grant execute on function public.university_lecturer_summaries(text) to authenticated;

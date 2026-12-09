@@ -56,7 +56,7 @@ public struct LecturersView: View {
                 Button { editing = Lecturer(id: "", name: "") } label: { Label("أضف دكتور", systemImage: "plus") }
             }
         }
-        .overlay { if model.isBusy && model.lecturers.isEmpty { ProgressView() } }
+        .overlay { if model.isBusy && model.lecturers.isEmpty { SkeletonList(count: 6, rowHeight: 64).background(UnioBackground()) } }
         .overlay(alignment: .bottom) { CommunityToast(message: $model.message) }
         .refreshable { await model.loadLecturers() }
         .task { await model.loadLecturers() }

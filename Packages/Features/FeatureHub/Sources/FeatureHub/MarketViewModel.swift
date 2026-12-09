@@ -16,6 +16,11 @@ public final class MarketViewModel {
     public private(set) var isSignedIn = false
     public private(set) var myCourses: [CourseCode] = []
     public private(set) var hasLoaded = false
+    /// False once a page comes back shorter than a full page.
+    public private(set) var hasMore = true
+    private var isLoadingMore = false
+    /// Page size used to detect the last page; matches the server's page.
+    private let pageSize: Int
     public var filter: Filter = .all
     public var search = ""
     public var isBusy = false
@@ -25,8 +30,9 @@ public final class MarketViewModel {
     private let hub: any HubService
     private let schedule: any ScheduleRepository
 
-    public init(service: any MarketService, hub: any HubService, schedule: any ScheduleRepository) {
+    public init(service: any MarketService, hub: any HubService, schedule: any ScheduleRepository, pageSize: Int = 40) {
         self.service = service
+        self.pageSize = pageSize
         self.hub = hub
         self.schedule = schedule
     }
@@ -36,10 +42,24 @@ public final class MarketViewModel {
         myCourses = (await schedule.schedule().value?.sections ?? []).map(\.course.code)
         guard isSignedIn else { hasLoaded = true; return }
         await run {
-            self.listings = try await self.service.listings()
+            let page = try await self.service.listings(before: nil)
+            self.listings = page
+            self.hasMore = page.count >= self.pageSize
             await self.refreshPhotos()
         }
         hasLoaded = true
+    }
+
+    /// Call from the last visible item's `onAppear`: fetches the next page once.
+    public func loadMoreIfNeeded(after listing: MarketListing) async {
+        guard hasMore, !isLoadingMore, listing.id == visibleListings.last?.id, let cursor = listings.last?.createdAt else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        guard let page = try? await service.listings(before: cursor) else { return }
+        let known = Set(listings.map(\.id))
+        listings.append(contentsOf: page.filter { !known.contains($0.id) })
+        hasMore = page.count >= pageSize
+        await refreshPhotos()
     }
 
     private func refreshPhotos() async {

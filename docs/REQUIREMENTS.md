@@ -22,7 +22,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · ⛔ blocked
 | Request | Status | Notes |
 |---|---|---|
 | University email and Google Classroom, read-only, ranked by importance | ✅ | needs a Google OAuth client ID in CI |
-| Very strong notification system, integrated on iPhone and iPad | 🚧 | local notifications today; see "Notifications" in ARCHITECTURE |
+| Very strong notification system, integrated on iPhone and iPad | ✅ | `NotificationPlanner` (UnioDomain): per-type toggles, quiet hours, grouping by course, quick actions (join, log attendance, snooze, mark read), tap opens the right screen. Push for hub activity needs APNs (paid account) |
 | Live Activities and Siri shortcuts | ✅ | iPhone |
 
 ## Shared, crowd-sourced features (Supabase)
@@ -43,16 +43,17 @@ Status: ✅ done · 🚧 in progress · 📋 planned · ⛔ blocked
 | Full-screen UI (no letterboxing) | ✅ | launch screen fix |
 | Entry animation, motion, customisable themes | ✅ | 6 themes, Reduce Motion respected |
 | In-app PDF viewer | ✅ | Quick Look |
-| iPad support | ✅ | improvements planned (sidebar layout) |
+| iPad support | ✅ | notifications open the right screen per window (`targetContentIdentifier`); sidebar layout planned |
 | Apple Watch: next lecture, today's schedule | 📋 | free signing has no App Group, so WatchConnectivity |
-| Keep improving the interface (Apple HIG style) | 🚧 | |
+| A strong, animated logo instead of the plain U | ✅ | `UnioLogoMark`, `UnioIntroView`, icons from `design/logo` |
+| Keep improving the interface (Apple HIG style) | 🚧 | new animated logo and icon, skeleton loading in hub lists, tab haptics |
 
 ## Scale and reach
 
 | Request | Status | Notes |
 |---|---|---|
-| Work for every university, free for students | 🚧 | university picker; shared features for any campus; portal sync per adapter |
-| Handle 100,000 people at the same time | 🚧 | see [SCALING.md](SCALING.md) |
+| Work for every university, free for students | ✅ | 13 Saudi universities in `UniversityCatalog`; hub data scoped by `university_id`; portal sync only where an adapter exists (Al-Asala today). See CONTRIBUTING «Adding a university» |
+| Handle 100,000 people at the same time | ✅ | keyset paging, indexes, CDN-friendly photo URLs, jittered retries; sizing and cost in [SCALING.md](SCALING.md). Needs custom SMTP and Pro plan before launch |
 | A plan to earn money while staying free for students | 🚧 | business plan written separately |
 | High security, tested against the most important global standards | 🚧 | security testing done separately |
 

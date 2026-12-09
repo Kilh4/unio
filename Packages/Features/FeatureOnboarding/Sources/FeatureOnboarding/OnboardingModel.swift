@@ -1,23 +1,40 @@
 import Foundation
 import Observation
+import UnioDomain
 
 @MainActor
 @Observable
 public final class OnboardingModel {
-    public enum Step: Int, CaseIterable, Sendable { case welcome, unofficial, privacy, sisLogin, permissions, done }
+    public enum Step: Int, CaseIterable, Sendable { case welcome, university, unofficial, privacy, sisLogin, permissions, done }
 
     public private(set) var step: Step = .welcome
     public private(set) var loginError: String?
+    /// Chosen on the `.university` step. Decides whether the portal login step is shown.
+    public private(set) var university: University
+    public var universitySearch = ""
 
-    public init(startAt step: Step = .welcome) { self.step = step }
+    public init(startAt step: Step = .welcome, university: University = UniversityCatalog.alasala) {
+        self.step = step
+        self.university = university
+    }
+
+    public var universityResults: [University] { UniversityCatalog.search(universitySearch) }
+
+    public func choose(_ university: University) {
+        self.university = university
+        next()
+    }
 
     public func next() {
-        guard let next = Step(rawValue: step.rawValue + 1) else { return }
+        guard var next = Step(rawValue: step.rawValue + 1) else { return }
+        // Universities without a portal adapter use the shared features only: no SIS login.
+        if next == .sisLogin && !university.hasPortalSync { next = .permissions }
         step = next
     }
 
     public func back() {
-        guard step.rawValue > 0, step != .done, let previous = Step(rawValue: step.rawValue - 1) else { return }
+        guard step.rawValue > 0, step != .done, var previous = Step(rawValue: step.rawValue - 1) else { return }
+        if previous == .sisLogin && !university.hasPortalSync { previous = .privacy }
         step = previous
     }
 

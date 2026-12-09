@@ -11,6 +11,8 @@ public actor SyncEngine: SyncService {
         public var errors: [UnioError] = []
         public var changes: [SemesterChange] = []
         public var warnings: [String] = []
+
+        public init() {}
     }
 
     private let remote: any SISDataSource

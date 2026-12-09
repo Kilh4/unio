@@ -2,13 +2,16 @@
 import SwiftUI
 import SFSafeSymbols
 import UnioDesignSystem
+import UnioDomain
 
 public struct SettingsView: View {
     @State private var model: SettingsModel
     @State private var confirmLogout = false
+    @State private var confirmChangeUniversity = false
     private let onLogout: @MainActor () async -> Void
     private let onSISLogin: () -> Void
     private let google: GoogleAccountControls?
+    private let notifications: NotificationSettingsView.Controls
 
     /// Google connection controls. `nil` when no OAuth client ID is configured in this build.
     public struct GoogleAccountControls {
@@ -25,9 +28,11 @@ public struct SettingsView: View {
     @State private var googleConnected = false
     @State private var googleError: String?
 
-    public init(model: SettingsModel, google: GoogleAccountControls? = nil, onSISLogin: @escaping () -> Void,
+    public init(model: SettingsModel, google: GoogleAccountControls? = nil,
+                notifications: NotificationSettingsView.Controls = .inactive, onSISLogin: @escaping () -> Void,
                 onLogout: @escaping @MainActor () async -> Void) {
         _model = State(initialValue: model)
+        self.notifications = notifications
         _googleConnected = State(initialValue: google?.isConnected ?? false)
         self.google = google
         self.onSISLogin = onSISLogin
@@ -81,17 +86,23 @@ public struct SettingsView: View {
             } header: { Text("الأمان", bundle: .module) }
 
             Section {
-                Toggle(isOn: $model.liveActivities) { Text("Live Activity للمحاضرة الجاية", bundle: .module) }
-                Stepper(value: $model.lectureReminderMinutes, in: 0...60, step: 5) {
-                    Text("تنبيه قبل المحاضرة: \(model.lectureReminderMinutes) دقيقة", bundle: .module)
+                NavigationLink {
+                    NotificationSettingsView(model: model, controls: notifications)
+                } label: {
+                    Label { Text("التنبيهات", bundle: .module) } icon: { Image(systemSymbol: .bellBadgeFill) }
                 }
-                Stepper(value: $model.onlineClassReminderMinutes, in: 0...30, step: 5) {
-                    Text("تنبيه قبل الكلاس الأونلاين: \(model.onlineClassReminderMinutes) دقيقة", bundle: .module)
-                }
-            } header: { Text("التنبيهات", bundle: .module) }
+            }
 
             Section {
-                Button(action: onSISLogin) { Label { Text("إعادة تسجيل دخول SIS", bundle: .module) } icon: { Image(systemSymbol: .arrowClockwise) } }
+                LabeledContent {
+                    Text(model.university.nameAR)
+                } label: {
+                    Label { Text("الجامعة", bundle: .module) } icon: { Image(systemSymbol: .buildingColumnsFill) }
+                }
+                Button { confirmChangeUniversity = true } label: { Text("تغيير الجامعة", bundle: .module) }
+                if model.university.hasPortalSync {
+                    Button(action: onSISLogin) { Label { Text("إعادة تسجيل دخول SIS", bundle: .module) } icon: { Image(systemSymbol: .arrowClockwise) } }
+                }
                 if let google {
                     if googleConnected {
                         Toggle(isOn: $model.googleGmail) { Label { Text("إعلانات الإيميل", bundle: .module) } icon: { Image(systemSymbol: .envelopeFill) } }
@@ -117,7 +128,7 @@ public struct SettingsView: View {
             } header: { Text("الحسابات", bundle: .module) }
 
             Section {
-                Text("Unio تطبيق شخصي غير رسمي، غير تابع لكليات الأصالة. كل البيانات تبقى على جهازك.", bundle: .module)
+                Text("Unio تطبيق غير رسمي وغير تابع لأي جامعة، ومنها \(model.university.nameAR). بيانات حسابك الجامعي تبقى على جهازك.", bundle: .module)
                     .font(UnioFont.caption)
                 ForEach(SettingsModel.licenses, id: \.name) { item in
                     LabeledContent(item.name, value: item.license)
@@ -129,6 +140,10 @@ public struct SettingsView: View {
         .confirmationDialog(Text("متأكد؟ بيتم مسح الجلسة وكل البيانات المحفوظة على الجهاز.", bundle: .module),
                             isPresented: $confirmLogout, titleVisibility: .visible) {
             Button(role: .destructive) { Task { await onLogout() } } label: { Text("امسح وسجّل خروج", bundle: .module) }
+        }
+        .confirmationDialog(Text("تغيير الجامعة يمسح بيانات حسابك الحالي من الجهاز، وترجع لشاشة البداية تختار جامعتك.", bundle: .module),
+                            isPresented: $confirmChangeUniversity, titleVisibility: .visible) {
+            Button(role: .destructive) { Task { await onLogout() } } label: { Text("امسح واختر جامعة ثانية", bundle: .module) }
         }
     }
 
