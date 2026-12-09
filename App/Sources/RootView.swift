@@ -82,6 +82,19 @@ struct MainTabView: View {
     @State private var importing = false
     @State private var importIsConflict = false
     @State private var importMessage: String?
+    @State private var hubModel: HubViewModel
+    @State private var community: CommunityViewModel
+    @State private var market: MarketViewModel
+
+    init(state: AppState, container: AppContainer) {
+        _state = Bindable(state)
+        self.container = container
+        _hubModel = State(initialValue: HubViewModel(hub: container.hub, schedule: container.scheduleRepository))
+        _community = State(initialValue: CommunityViewModel(service: container.community, hub: container.hub,
+                                                            schedule: container.scheduleRepository))
+        _market = State(initialValue: MarketViewModel(service: container.market, hub: container.hub,
+                                                      schedule: container.scheduleRepository))
+    }
 
     var body: some View {
         TabView {
@@ -113,7 +126,7 @@ struct MainTabView: View {
 
 
             NavigationStack {
-                HubView(model: HubViewModel(hub: container.hub, schedule: container.scheduleRepository), currentTerm: "")
+                HubView(model: hubModel, community: community, market: market, currentTerm: "")
             }
             .tabItem { Label("المواد", systemSymbol: .booksVerticalFill) }
 

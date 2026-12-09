@@ -119,3 +119,40 @@ import UnioSecurity
         #expect(SupabaseHub.emailLinkToken("123456") == nil)
     }
 }
+
+@Suite struct CommunityTests {
+    let config = HubConfig(url: URL(string: "https://example.supabase.co")!, publishableKey: "sb_publishable_test")
+
+    @Test func ratesUpsertAndReadsAnonymousSummaries() async throws {
+        let http = MockHTTPClient { request in
+            switch request.url.path {
+            case "/auth/v1/verify":
+                return MockHTTPClient.ok(#"{"access_token":"AT","refresh_token":"RT","expires_in":3600,"user":{"id":"u1"}}"#)
+            case "/rest/v1/lecturer_ratings":
+                let body = String(decoding: request.body ?? Data(), as: UTF8.self)
+                #expect(request.url.query?.contains("on_conflict=lecturer_id,user_id") == true)
+                #expect(request.headers["Prefer"] == "resolution=merge-duplicates")
+                #expect(body.contains("\"explanation\":5") && body.contains("\"grading\":3") && body.contains("\"manner\":4"))
+                return MockHTTPClient.ok("")
+            case "/rest/v1/rpc/lecturer_summaries":
+                return MockHTTPClient.ok(#"[{"lecturer_id":"l1","ratings":2,"explanation":4.5,"grading":3.0,"manner":4.0}]"#)
+            case "/rest/v1/posts":
+                return MockHTTPClient.ok(#"[{"id":"p1","author_id":"u1","course_code":"MATH202","body":"الاختبار انتقل","created_at":"2026-12-09T09:00:00Z"},{"id":"p2","author_id":"u2","course_code":null,"body":"hi","created_at":"2026-12-09T08:00:00Z"}]"#)
+            default: return HTTPResponse(status: 404, finalURL: nil, headers: [:], body: Data())
+            }
+        }
+        let hub = SupabaseHub(config: config, http: http, credentials: InMemoryCredentialStore(),
+                              clock: FixedDateProvider(Date(timeIntervalSince1970: 1_796_900_000)))
+        try await hub.verifyEmailCode(email: "a@example.com", code: "123456")
+        let lecturer = Lecturer(id: "l1", name: "Dr. Test")
+        try await hub.rate(lecturer, scores: LecturerScores(explanation: 5, grading: 3, manner: 4), courseCode: nil, comment: "")
+        let summaries = try await hub.lecturerSummaries()
+        #expect(summaries["l1"]?.count == 2)
+        #expect(abs((summaries["l1"]?.average ?? 0) - 3.833) < 0.01)
+        let posts = try await hub.posts(courseCode: nil)
+        #expect(posts.map(\.isMine) == [true, false])
+        await #expect(throws: HubError.self) {
+            try await hub.rate(lecturer, scores: LecturerScores(explanation: 6, grading: 3, manner: 4), courseCode: nil, comment: "")
+        }
+    }
+}

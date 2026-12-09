@@ -1,4 +1,4 @@
-#if canImport(SwiftUI) && canImport(AuthenticationServices) && canImport(CryptoKit)
+#if canImport(SwiftUI) && canImport(UIKit) && canImport(AuthenticationServices) && canImport(CryptoKit)
 import AuthenticationServices
 import CryptoKit
 import QuickLook
@@ -12,9 +12,13 @@ public struct HubView: View {
     @State private var model: HubViewModel
     @State private var nonce = ""
     private let term: String
+    private let community: CommunityViewModel?
+    private let market: MarketViewModel?
 
-    public init(model: HubViewModel, currentTerm: String) {
+    public init(model: HubViewModel, community: CommunityViewModel? = nil, market: MarketViewModel? = nil, currentTerm: String) {
         _model = State(initialValue: model)
+        self.community = community
+        self.market = market
         term = currentTerm
     }
 
@@ -111,6 +115,26 @@ public struct HubView: View {
             } header: { Text("موادي") } footer: {
                 Text("كل مادة لها مكتبة وحدة مشتركة لكل الطلاب والدكاترة: أولدات، كتب، مراجع، محاضرات مسجلة، ملفات وقروبات المادة. أي أحد يقدر يضيف.")
             }
+            if community != nil || market != nil {
+                Section {
+                    if let market {
+                        NavigationLink { MarketView(model: market) } label: {
+                            CampusRow(title: "حراج الجامعة", subtitle: "كتب، ملخصات، أدوات، معاطف مختبر… بيع أو مجاناً",
+                                      symbol: "bag.fill", tint: UnioColor.accent)
+                        }
+                    }
+                    if let community {
+                        NavigationLink { LecturersView(model: community) } label: {
+                            CampusRow(title: "الدكاترة", subtitle: "الإيميل، المكتب، الساعات المكتبية، والتقييم",
+                                      symbol: "person.text.rectangle.fill", tint: UnioColor.violet)
+                        }
+                        NavigationLink { CommunityView(model: community) } label: {
+                            CampusRow(title: "مجتمع الطلاب", subtitle: "عندك معلومة أو تنبيه؟ شاركه",
+                                      symbol: "bubble.left.and.bubble.right.fill", tint: UnioColor.success)
+                        }
+                    }
+                } header: { Text("الجامعة") }
+            }
             Section {
                 HStack {
                     TextField("رمز المادة، مثال: MATH202", text: $otherCode)
@@ -144,6 +168,27 @@ public struct HubView: View {
 
     static func sha256(_ s: String) -> String {
         SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+struct CampusRow: View {
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: UnioSpacing.sm) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: UnioRadius.sm, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(UnioFont.headline).foregroundStyle(UnioColor.textPrimary)
+                Text(subtitle).font(UnioFont.caption).foregroundStyle(UnioColor.textSecondary).lineLimit(2)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 

@@ -33,6 +33,9 @@ final class AppContainer {
     let feedSync: FeedSyncEngine
     /// Shared course spaces (Supabase). Separate identity; never sees SIS credentials.
     let hub: any HubService
+    /// Same Supabase client as `hub` (one identity): lecturers, ratings, community feed, campus market.
+    let community: any CommunityService
+    let market: any MarketService
 
     lazy var scheduleRepository: any ScheduleRepository = LocalScheduleRepository(database: database, now: { [clock = self.clock] in clock.now })
     lazy var transcriptRepository: any TranscriptRepository = LocalTranscriptRepository(database: database, now: { [clock = self.clock] in clock.now })
@@ -124,9 +127,15 @@ final class AppContainer {
             let hubHTTP = PoliteHTTPClient(base: URLSessionHTTPClient(session: URLSession(configuration: hubConfiguration)),
                                            allowlist: HostAllowlist(hosts: [hubConfig.host]),
                                            limiter: RateLimiter(minimumInterval: .milliseconds(100)))
-            self.hub = SupabaseHub(config: hubConfig, http: hubHTTP, credentials: credentials, clock: clock)
+            let supabase = SupabaseHub(config: hubConfig, http: hubHTTP, credentials: credentials, clock: clock)
+            self.hub = supabase
+            self.community = supabase
+            self.market = supabase
         } else {
-            self.hub = UnavailableHub()
+            let unavailable = UnavailableHub()
+            self.hub = unavailable
+            self.community = unavailable
+            self.market = unavailable
         }
         self.googleAuth = googleAuth
         self.feedSync = FeedSyncEngine(sources: sources, database: database,
