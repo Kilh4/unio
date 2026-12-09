@@ -122,4 +122,30 @@ struct NotificationPlannerTests {
         let kept = NotificationPlanner.budget(weekly + dated, limit: 6)
         #expect(kept.map(\.id) == ["w0", "w1", "w2", "d0", "d1", "d2"])
     }
+
+    @Test func weeklyRecapFiresThursdayEveningAndCountsNextWeek() {
+        let planner = NotificationPlanner(preferences: .init(), calendar: calendar)
+        // Wednesday 9 Dec 2026, noon.
+        let now = date(2026, 12, 9, 12)
+        let exam = Exam(courseCode: CourseCode("CS101"), date: DateComponents(year: 2026, month: 12, day: 20),
+                        start: TimeOfDay(hour: 9, minute: 0), end: TimeOfDay(hour: 11, minute: 0), source: .manual)
+        let due = Assignment(id: "a", courseCode: nil, title: "HW", dueDate: date(2026, 12, 15, 23), state: .assigned, link: nil)
+        let recap = planner.weeklyRecap(schedule: schedule([meeting(.monday, TimeOfDay(hour: 8, minute: 0))]),
+                                        exams: [exam], assignments: [due], now: now)
+        #expect(recap?.trigger == .at(date(2026, 12, 10, 20)))
+        #expect(recap?.body.contains("1 محاضرة") == true)
+        #expect(recap?.body.contains("1 تسليم") == true)
+        #expect(recap?.body.contains("1 اختبار") == true)
+        #expect(recap?.urgency == .passive)
+    }
+
+    @Test func weeklyRecapSkipsEmptyWeeksAndRespectsSwitch() {
+        let planner = NotificationPlanner(preferences: .init(), calendar: calendar)
+        #expect(planner.weeklyRecap(schedule: nil, exams: [], assignments: [], now: date(2026, 12, 9)) == nil)
+        var prefs = NotificationPreferences()
+        prefs.enabled.remove(.weeklyRecap)
+        let off = NotificationPlanner(preferences: prefs, calendar: calendar)
+        #expect(off.weeklyRecap(schedule: schedule([meeting(.monday, TimeOfDay(hour: 8, minute: 0))]), exams: [], assignments: [],
+                                now: date(2026, 12, 9)) == nil)
+    }
 }

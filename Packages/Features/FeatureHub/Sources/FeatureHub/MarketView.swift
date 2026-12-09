@@ -3,6 +3,7 @@ import PhotosUI
 import SFSafeSymbols
 import SwiftUI
 import UIKit
+import UnioCore
 import UnioDesignSystem
 import UnioDomain
 
@@ -192,6 +193,14 @@ struct ListingDetailView: View {
         .background(UnioBackground())
         .navigationTitle(current.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(item: UnioLinks.download,
+                          message: Text(UnioLinks.Invite.listing(title: current.title, price: MarketViewModel.price(current)))) {
+                    Label("شارك الإعلان", systemSymbol: .squareAndArrowUp)
+                }
+            }
+        }
         .overlay(alignment: .bottom) { CommunityToast(message: $model.message) }
         .task { await model.loadPhotos(for: listing) }
         .confirmationDialog("تحذف إعلان «\(current.title)»؟", isPresented: $confirmDelete, titleVisibility: .visible) {

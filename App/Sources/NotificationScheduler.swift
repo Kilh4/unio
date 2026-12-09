@@ -9,7 +9,7 @@ import FeatureSettings
 enum NotificationScheduler {
     enum Category: String, CaseIterable {
         case lecture = "LECTURE", online = "ONLINE_CLASS", exam = "EXAM", change = "SCHEDULE_CHANGE"
-        case grade = "GRADE", announcement = "ANNOUNCEMENT", assignment = "ASSIGNMENT"
+        case grade = "GRADE", announcement = "ANNOUNCEMENT", assignment = "ASSIGNMENT", recap = "WEEKLY_RECAP"
 
         init(_ kind: NotificationKind) {
             switch kind {
@@ -20,6 +20,7 @@ enum NotificationScheduler {
             case .grade: self = .grade
             case .announcement: self = .announcement
             case .assignment: self = .assignment
+            case .weeklyRecap: self = .recap
             }
         }
     }
@@ -30,7 +31,7 @@ enum NotificationScheduler {
     }
 
     /// Prefixes of scheduled (not immediate) requests; cleared and rebuilt on every reschedule.
-    private static let scheduledPrefixes = ["lecture-", "exam-", "assignment-"]
+    private static let scheduledPrefixes = ["lecture-", "exam-", "assignment-", "recap-"]
 
     // MARK: Setup
 
@@ -79,6 +80,9 @@ enum NotificationScheduler {
         if let schedule { planned += planner.lectureReminders(for: schedule) }
         planned += planner.examReminders(for: exams, now: now)
         planned += planner.assignmentReminders(for: assignments, now: now)
+        if let recap = planner.weeklyRecap(schedule: schedule, exams: exams, assignments: assignments, now: now) {
+            planned.append(recap)
+        }
 
         let center = UNUserNotificationCenter.current()
         let stale = await center.pendingNotificationRequests().map(\.identifier)

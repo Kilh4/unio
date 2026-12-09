@@ -2,7 +2,7 @@ import Foundation
 
 /// The kinds of alert Unio can send. Each kind can be switched off on its own in Settings.
 public enum NotificationKind: String, CaseIterable, Sendable, Codable {
-    case lecture, onlineClass, exam, scheduleChange, grade, announcement, assignment
+    case lecture, onlineClass, exam, scheduleChange, grade, announcement, assignment, weeklyRecap
 
     public var arabicTitle: String {
         switch self {
@@ -13,6 +13,7 @@ public enum NotificationKind: String, CaseIterable, Sendable, Codable {
         case .grade: "الدرجات والمعدل"
         case .announcement: "الإعلانات المهمة"
         case .assignment: "مواعيد التسليم"
+        case .weeklyRecap: "ملخص الأسبوع (الخميس مساءً)"
         }
     }
 

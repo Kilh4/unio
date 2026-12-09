@@ -149,6 +149,7 @@ extension NotificationKind {
         case .grade: .chartBarFill
         case .announcement: .megaphoneFill
         case .assignment: .trayFullFill
+        case .weeklyRecap: .calendarBadgeClock
         }
     }
 }

@@ -57,6 +57,12 @@ Status: ✅ done · 🚧 in progress · 📋 planned · ⛔ blocked
 | A plan to earn money while staying free for students | 🚧 | business plan written separately |
 | High security, tested against the most important global standards | 🚧 | security testing done separately |
 
+## Engagement and growth
+
+| Request | Status | Notes |
+|---|---|---|
+| Study what makes people stick with an app and spread it, and apply it | ✅ | [ENGAGEMENT.md](ENGAGEMENT.md): attendance streak, Thursday weekly summary, invite and share buttons, campus-by-campus launch plan, ethics check |
+
 ## Business
 
 | Request | Status | Notes |
