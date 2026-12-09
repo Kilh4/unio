@@ -25,7 +25,9 @@ public struct NotificationSettingsView: View {
         }
 
         /// Does nothing; for previews and tests.
-        public static let inactive = Controls(isAuthorized: { true }, requestAuthorization: {}, sendTest: {}, preferencesChanged: {})
+        public static var inactive: Controls {
+            Controls(isAuthorized: { true }, requestAuthorization: {}, sendTest: {}, preferencesChanged: {})
+        }
     }
 
     @Bindable private var model: SettingsModel
