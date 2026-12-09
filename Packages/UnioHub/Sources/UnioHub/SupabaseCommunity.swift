@@ -83,18 +83,18 @@ extension SupabaseHub: CommunityService {
                            headers: ["Prefer": "resolution=merge-duplicates"])
     }
 
+    /// Posts are anonymous, so the author's id never leaves the database: the feed RPC returns only `is_mine`.
     private struct PostRow: Decodable {
-        let id: String, author_id: String, course_code: String?, body: String, created_at: String
+        let id: String, course_code: String?, body: String, created_at: String
+        let is_mine: Bool?
     }
 
     public func posts(courseCode: CourseCode?) async throws -> [CommunityPost] {
-        var query: [(String, String)] = [("select", "id,author_id,course_code,body,created_at"), ("order", "created_at.desc"), ("limit", "200")]
-        if let courseCode { query.append(("course_code", "eq.\(courseCode.rawValue)")) }
-        let response = try await call(.get, "rest/v1/posts", query: query)
-        let me = session?.userID
+        let response = try await call(.post, "rest/v1/rpc/community_feed",
+                                      json: ["p_course_code": courseCode?.rawValue] as [String: String?])
         return try decode([PostRow].self, response).map {
             CommunityPost(id: $0.id, courseCode: $0.course_code.map(CourseCode.init), body: $0.body,
-                          createdAt: Self.parseDate($0.created_at) ?? Date(timeIntervalSince1970: 0), isMine: $0.author_id == me)
+                          createdAt: Self.parseDate($0.created_at) ?? Date(timeIntervalSince1970: 0), isMine: $0.is_mine ?? false)
         }
     }
 
@@ -102,7 +102,8 @@ extension SupabaseHub: CommunityService {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= 1000 else { throw HubError.server("check") }
         let fields: [String: String?] = ["body": text, "course_code": courseCode?.rawValue]
-        let response = try await call(.post, "rest/v1/posts", json: fields, headers: ["Prefer": "return=representation"])
+        let response = try await call(.post, "rest/v1/posts", query: [("select", "id,course_code,body,created_at")], json: fields,
+                                      headers: ["Prefer": "return=representation"])
         guard let row = try decode([PostRow].self, response).first else { throw HubError.server("publish") }
         return CommunityPost(id: row.id, courseCode: row.course_code.map(CourseCode.init), body: row.body,
                              createdAt: Self.parseDate(row.created_at) ?? clock.now, isMine: true)

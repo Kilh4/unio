@@ -78,4 +78,26 @@ final class FakeHub: HubService, @unchecked Sendable {
         await model.upload(kind: .file, title: "", fileName: "big.mp4", mimeType: "video/mp4", data: Data())
         #expect(model.message?.contains("50") == true)
     }
+
+    /// In an open course library the student who opened it first gets no rights over other students' items.
+    @Test func libraryOpenerCannotModerateOthers() async {
+        let hub = FakeHub()
+        hub.user = "u1"
+        let library = HubSpace(id: "lib", courseCode: CourseCode("MATH202"), title: "MATH202", term: "", joinCode: "LIB00001",
+                               createdBy: "u1", isLibrary: true)
+        let privateSpace = HubSpace(id: "grp", courseCode: CourseCode("MATH202"), title: "Group", term: "", joinCode: "GRP00001",
+                                    createdBy: "u1")
+        hub.spaces = [library, privateSpace]
+        func item(by user: String, in space: HubSpace) -> HubResource {
+            HubResource(id: "\(space.id)-\(user)", spaceID: space.id, kind: .link, title: "x", description: "", url: nil,
+                        storagePath: nil, mimeType: nil, sizeBytes: nil, uploadedBy: user, isPinned: false, isHidden: false, createdAt: Date())
+        }
+        let model = HubViewModel(hub: hub, schedule: MockScheduleRepository())
+        await model.start()
+        await model.open(library)
+        #expect(model.canModerate(item(by: "u1", in: library)))
+        #expect(!model.canModerate(item(by: "u2", in: library)))
+        await model.open(privateSpace)
+        #expect(model.canModerate(item(by: "u2", in: privateSpace)))
+    }
 }

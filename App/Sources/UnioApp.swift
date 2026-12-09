@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard response.actionIdentifier == NotificationScheduler.joinAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let link = response.notification.request.content.userInfo["join"] as? String,
-              let url = URL(string: link) else { return }
+              let url = URL(string: link), url.scheme?.lowercased() == "https" else { return }
         await MainActor.run { UIApplication.shared.open(url) }
     }
 

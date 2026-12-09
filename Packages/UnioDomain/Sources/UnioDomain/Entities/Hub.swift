@@ -9,14 +9,30 @@ public struct HubSpace: Hashable, Sendable, Codable, Identifiable {
     /// Only returned to members; share it to invite classmates or the lecturer.
     public let joinCode: String
     public let createdBy: String
+    /// Open course library (one per course code, anyone can join). It has no owner: whoever opened it first
+    /// gets no extra rights, so only uploaders can delete their own items.
+    public let isLibrary: Bool
 
-    public init(id: String, courseCode: CourseCode, title: String, term: String, joinCode: String, createdBy: String) {
+    public init(id: String, courseCode: CourseCode, title: String, term: String, joinCode: String, createdBy: String,
+                isLibrary: Bool = false) {
         self.id = id
         self.courseCode = courseCode
         self.title = title
         self.term = term
         self.joinCode = joinCode
         self.createdBy = createdBy
+        self.isLibrary = isLibrary
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, courseCode, title, term, joinCode, createdBy, isLibrary }
+
+    // Spaces cached before `isLibrary` existed decode as private spaces.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), courseCode: try c.decode(CourseCode.self, forKey: .courseCode),
+                  title: try c.decode(String.self, forKey: .title), term: try c.decode(String.self, forKey: .term),
+                  joinCode: try c.decode(String.self, forKey: .joinCode), createdBy: try c.decode(String.self, forKey: .createdBy),
+                  isLibrary: try c.decodeIfPresent(Bool.self, forKey: .isLibrary) ?? false)
     }
 }
 

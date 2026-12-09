@@ -11,7 +11,8 @@ struct SecurityTests {
         let vault = SessionCookieVault(store: store)
         let sis = HTTPCookie(properties: [.name: "MoodleSession", .value: "abc", .domain: "sis.alasala.edu.sa", .path: "/"])!
         let other = HTTPCookie(properties: [.name: "tracker", .value: "x", .domain: "ads.example.com", .path: "/"])!
-        try vault.save([sis, other])
+        let lookalike = HTTPCookie(properties: [.name: "MoodleSessionX", .value: "y", .domain: "evilsis.alasala.edu.sa", .path: "/"])!
+        try vault.save([sis, other, lookalike])
         let loaded = try vault.load()
         #expect(loaded.map(\.name) == ["MoodleSession"])
         #expect(vault.hasSession)

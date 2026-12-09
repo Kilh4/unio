@@ -119,7 +119,11 @@ public actor SupabaseHub: HubService {
                                           json: ["refresh_token": current.refreshToken], authorized: false)
             try store(response)
             return session!.accessToken
+        } catch let error as NetworkError {
+            // Offline or a transport hiccup: keep the session and let the caller retry later.
+            throw error
         } catch {
+            // The server rejected the refresh token (revoked, reused or expired): sign out locally.
             session = nil
             try? credentials.remove(.hubSession)
             throw HubError.notSignedIn
@@ -130,8 +134,10 @@ public actor SupabaseHub: HubService {
 
     private struct SpaceRow: Codable {
         let id: String, course_code: String, title: String, term: String, join_code: String, created_by: String
+        let is_library: Bool?
         var domain: HubSpace {
-            HubSpace(id: id, courseCode: CourseCode(course_code), title: title, term: term, joinCode: join_code, createdBy: created_by)
+            HubSpace(id: id, courseCode: CourseCode(course_code), title: title, term: term, joinCode: join_code, createdBy: created_by,
+                     isLibrary: is_library ?? false)
         }
     }
 

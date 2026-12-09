@@ -38,6 +38,9 @@ scripts/test-packages.sh Packages/UnioHub    # one package
 * Network code is tested with `MockHTTPClient` (records requests, returns canned responses).
 * Feature view models are tested with the fakes in `UnioPreviewSupport` or a small fake next to the test.
 * HTML fixtures are **synthetic or anonymised**. Never commit real names, IDs, grades or HTML from a real account.
+* Database access rules are tested with `scripts/test-rls.sh` (Docker; plain Postgres with Supabase stand-ins, then
+  every migration, then `supabase/tests/*_test.sql`). A new table, policy or RPC needs an abuse case there:
+  "can another student read / change / delete this?". See `docs/SECURITY_AUDIT.md`.
 
 ## Where code goes
 
