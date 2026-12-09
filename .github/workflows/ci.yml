@@ -57,6 +57,8 @@ jobs:
   ios:
     name: iOS build + lint
     runs-on: macos-26
+    permissions:
+      contents: write  # upload Unio.ipa to the "latest" release
     env:
       # Optional: Google OAuth iOS client ID (Settings > Secrets > Actions). Without it, Google stays hidden in the app.
       UNIO_GOOGLE_CLIENT_ID: ${{ secrets.UNIO_GOOGLE_CLIENT_ID }}
@@ -86,6 +88,24 @@ jobs:
           name: Unio-ipa
           path: build/Unio.ipa
           retention-days: 30
+      # The artifact above is zipped by GitHub (Unio-ipa.zip), which on-device signers and the iOS Files app
+      # often cannot open. Also publish the bare Unio.ipa to a public "latest" release for a direct download:
+      # https://github.com/<owner>/<repo>/releases/download/latest/Unio.ipa
+      - name: Publish Unio.ipa to the "latest" release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd build
+          unzip -tq Unio.ipa
+          notes="Unsigned build of ${GITHUB_SHA::7}. Install with Sideloadly (Windows) or an on-device signer."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --notes "$notes"
+          else
+            gh release create latest --title "Unio (latest build)" --notes "$notes" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload latest Unio.ipa --clobber
       - name: Lint (report only)
         if: always()
         continue-on-error: true

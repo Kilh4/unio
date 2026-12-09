@@ -50,6 +50,9 @@
    | الودجات وApp Groups | محدودة | كاملة |
    | الخلاصة | للتجربة السريعة | **الموصى به** |
 
+   **آخر نسخة جاهزة:** كل بناء ناجح على `main` ينزل ملف `Unio.ipa` مباشرة (بدون zip) هنا:
+   `https://github.com/Kilh4/unio/releases/download/latest/Unio.ipa`
+
 4. **TestFlight (الحساب المدفوع):** في App Store Connect سوّ App ID باسم `app.unio.ios` (و`app.unio.ios.widgets`) وApp Group `group.app.unio.ios`، وأنشئ مفتاح API. بعدين في GitHub → Settings → Secrets أضف:
    `UNIO_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (base64), `MATCH_PASSWORD`, `MATCH_GIT_URL`.
    ثم Actions → **TestFlight** → Run workflow. النسخة توصلك في تطبيق TestFlight على جوالك (اختبار داخلي فقط، مو App Store).
