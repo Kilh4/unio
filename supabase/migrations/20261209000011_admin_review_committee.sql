@@ -227,8 +227,7 @@ revoke execute on function private.prepare_new_resource() from public, anon, aut
 revoke execute on function private.guard_resource_review() from public, anon, authenticated;
 
 -- Students see approved items, their own uploads and (as library moderators) everything in their library.
-drop policy "resources: members read" on public.resources;
-create policy "resources: members read" on public.resources for select to authenticated using (
+alter policy "resources: members read" on public.resources to authenticated using (
   ((select private.is_reviewer())
    and exists (select 1 from public.spaces s where s.id = space_id and s.university_id = (select private.staff_university())))
   or uploaded_by = (select auth.uid())
