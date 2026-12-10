@@ -1,0 +1,19 @@
+/*
+ * Tailwind without its preflight reset, so the dashboard's own styles.css keeps working as before.
+ * Theme colours point at the variables in styles.css, so utilities like bg-brand-deep follow the dashboard palette.
+ */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-deep: #0b3b37; /* sidebar colour */
+  --color-surface: var(--surface);
+  --color-canvas: var(--bg);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --font-sans: "IBM Plex Sans Arabic", Tahoma, "Segoe UI", Arial, sans-serif;
+  --radius-card: 14px;
+}

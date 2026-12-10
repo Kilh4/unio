@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { TestimonialsSection } from "../components/sections/TestimonialsSection";
 import { ErrorNote, Field } from "../components/ui";
 import { useSession } from "../lib/session";
 import { supabase } from "../lib/supabase";
@@ -35,31 +36,34 @@ export function Login() {
   };
 
   return (
-    <div className="login">
-      <div className="login-card">
-        <h1>لوحة Unio</h1>
-        <p className="muted">للإدارة، لجنة المراجعة، وأعضاء هيئة التدريس.</p>
-        {step === "email" ? (
-          <form onSubmit={sendCode}>
-            <Field label="البريد الإلكتروني">
-              <input type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
-            </Field>
-            <button className="btn btn-primary wide" disabled={busy}>{busy ? "…" : "أرسل رمز الدخول"}</button>
-          </form>
-        ) : (
-          <form onSubmit={verify}>
-            <p>أرسلنا إلى <strong dir="ltr">{email}</strong> رمز من ٦ أرقام. اكتبه هنا، أو اضغط رابط الدخول في الإيميل.</p>
-            <Field label="رمز الدخول">
-              <input inputMode="numeric" autoComplete="one-time-code" required autoFocus value={code}
-                onChange={(e) => setCode(e.target.value)} dir="ltr" maxLength={10} />
-            </Field>
-            <button className="btn btn-primary wide" disabled={busy}>{busy ? "…" : "دخول"}</button>
-            <button type="button" className="btn btn-link" onClick={() => setStep("email")}>تغيير البريد</button>
-          </form>
-        )}
-        <ErrorNote message={error} />
+    <>
+      <div className="login">
+        <div className="login-card">
+          <h1>لوحة Unio</h1>
+          <p className="muted">للإدارة، لجنة المراجعة، وأعضاء هيئة التدريس.</p>
+          {step === "email" ? (
+            <form onSubmit={sendCode}>
+              <Field label="البريد الإلكتروني">
+                <input type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
+              </Field>
+              <button className="btn btn-primary wide" disabled={busy}>{busy ? "…" : "أرسل رمز الدخول"}</button>
+            </form>
+          ) : (
+            <form onSubmit={verify}>
+              <p>أرسلنا إلى <strong dir="ltr">{email}</strong> رمز من ٦ أرقام. اكتبه هنا، أو اضغط رابط الدخول في الإيميل.</p>
+              <Field label="رمز الدخول">
+                <input inputMode="numeric" autoComplete="one-time-code" required autoFocus value={code}
+                  onChange={(e) => setCode(e.target.value)} dir="ltr" maxLength={10} />
+              </Field>
+              <button className="btn btn-primary wide" disabled={busy}>{busy ? "…" : "دخول"}</button>
+              <button type="button" className="btn btn-link" onClick={() => setStep("email")}>تغيير البريد</button>
+            </form>
+          )}
+          <ErrorNote message={error} />
+        </div>
       </div>
-    </div>
+      <TestimonialsSection />
+    </>
   );
 }
 
